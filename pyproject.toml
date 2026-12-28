@@ -1,0 +1,43 @@
+[project]
+name = "jukebox"
+version = "0.1.0"
+description = "Party queue on the TV: guests add songs from their phone, Spotify plays them"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.121.3",
+    "httpx>=0.28",
+    "pydantic>=2.11.7",
+    "pydantic-settings>=2.10.1",
+    "python-json-logger>=4.0.0",
+    "segno>=1.6.6",
+    "selecta[spotify]",
+    "uvicorn>=0.38",
+]
+
+[dependency-groups]
+dev = [
+    "pre-commit>=4.0.0",
+    "pyrefly>=0.45.2",
+    "pytest>=9.0.0",
+    "pytest-assume>=2.4.3",
+    "ruff>=0.14.9",
+]
+
+[tool.uv.sources]
+selecta = { git = "https://github.com/Vishengel/selecta", branch = "main" }
+
+[build-system]
+requires = ["uv_build>=0.9.0,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: takes minutes; run with -m slow"]
+addopts = "-m 'not slow'"
+
+[tool.pyrefly]
+project-includes = ["jukebox/**/*.py", "tests/**/*.py"]

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1f18">
+<meta name="robots" content="noindex">
+<title>Add your song</title>
+<link rel="stylesheet" href="/static/guest/party.css">
+<script type="module" src="/static/guest/guest.js"></script>
+</head>
+<body>
+<main id="scan" hidden>
+  <div class="join">
+    <h1>Scan the QR code on the TV</h1>
+    <p>Then you can add songs to the party.</p>
+  </div>
+</main>
+<main id="join" hidden>
+  <form class="join">
+    <h1>What's your name?</h1>
+    <p>It shows on the TV next to your songs.</p>
+    <input id="name" maxlength="20" autocomplete="given-name" aria-label="Your name" required>
+    <button class="primary">Join the party</button>
+  </form>
+</main>
+<main id="party" hidden>
+  <div class="now">
+    <div class="me"><span>Playing now</span><button id="change-name" aria-label="Change your name"></button></div>
+    <div id="now"></div>
+  </div>
+  <div class="search">
+    <input id="search" type="search" placeholder="Search a song or artist" aria-label="Search a song or artist"
+      autocomplete="off" enterkeyhint="search">
+  </div>
+  <div id="results" hidden></div>
+  <section id="queue-section">
+    <h2>Up next</h2>
+    <div id="queue"></div>
+  </section>
+</main>
+<div id="message" class="message" role="status" hidden></div>
+</body>
+</html>

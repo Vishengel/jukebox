@@ -1,0 +1,251 @@
+import asyncio
+import random
+from collections import Counter
+from collections.abc import Callable
+from pathlib import Path
+from typing import cast
+
+import httpx
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from pydantic import SecretStr
+from pytest_assume.plugin import assume
+from selecta import MusicProvider, Track
+from selecta.spotify import SpotifyClient
+
+from jukebox.conductor import Conductor
+from jukebox.config import Config
+from jukebox.party import Party
+from jukebox.song_search import SongSearch
+from jukebox.web.app import Services, create_app
+from jukebox.web.guest_app import GuestConfig, create_guest_app
+from tests.conftest import let_time_pass, make_song
+from tests.fake_spotify import FakeSpotify, make_track
+
+TAILSCALE_ADDRESS: str = "100.101.102.103"
+LAN_ADDRESS: str = "192.168.178.20"
+DOCKER_ADDRESS: str = "172.20.0.2"
+GUEST_KEY: str = "guest-key"
+PARTY_HEADERS: dict[str, str] = {"X-Party-Code": "party-code", "X-Guest-Id": "phone-1"}
+
+
+class FakeLogin:
+    def is_logged_in(self) -> bool:
+        return True
+
+    def fetch_access_token(self) -> str:
+        return "token"
+
+
+class FakeCatalog:
+    """Finds the song with the number that is searched."""
+
+    def __init__(self, clock: Callable[[], float]) -> None:
+        self.searched_at: list[float] = []
+        self._clock = clock
+
+    def search_tracks(self, query: str, limit: int) -> list[Track]:
+        self.searched_at.append(self._clock())
+        number = int(query.split()[-1])
+        return [make_track(number + offset) for offset in range(limit)]
+
+
+@pytest.fixture
+def catalog(spotify: FakeSpotify) -> FakeCatalog:
+    return FakeCatalog(spotify.clock)
+
+
+@pytest.fixture
+def app(tmp_path: Path, spotify: FakeSpotify, party: Party, conductor: Conductor, catalog: FakeCatalog) -> FastAPI:
+    config = Config(
+        spotipy_client_id="",
+        spotipy_client_secret=SecretStr(""),
+        spotipy_redirect_uri="",
+        guest_key=SecretStr(GUEST_KEY),
+        party_code=SecretStr("party-code"),
+        guest_url="https://party.example",
+        data_path=tmp_path,
+    )
+    provider = cast(MusicProvider, catalog)
+    search = SongSearch(provider, clock=spotify.clock)
+    return create_app(config, Services(cast(SpotifyClient, FakeLogin()), provider, party, conductor, search))
+
+
+@pytest.fixture
+def guest_app(app: FastAPI, spotify: FakeSpotify) -> FastAPI:
+    config = GuestConfig(
+        party_code=SecretStr("party-code"), guest_key=SecretStr(GUEST_KEY), jukebox_url="http://jukebox"
+    )
+    transport = httpx.ASGITransport(app, client=(DOCKER_ADDRESS, 1))
+    return create_guest_app(config, transport=transport, clock=spotify.clock)
+
+
+def make_client(app: FastAPI, address: str) -> TestClient:
+    return TestClient(app, client=(address, 1))
+
+
+def make_add_request(number: int, is_confirmed: bool = False) -> dict[str, object]:
+    return {"song": make_song(number).model_dump(), "guest": "Noor", "is_confirmed": is_confirmed}
+
+
+@pytest.mark.parametrize(
+    ("address", "path", "headers", "expected"),
+    [
+        ("127.0.0.1", "/api/admin/state", {}, 200),
+        ("127.0.0.1", "/api/speaker/token", {}, 200),
+        ("127.0.0.1", "/api/admin/state", {"X-Forwarded-For": "203.0.113.5"}, 403),
+        (TAILSCALE_ADDRESS, "/api/admin/state", {}, 200),
+        (TAILSCALE_ADDRESS, "/api/speaker/token", {}, 403),
+        (LAN_ADDRESS, "/health", {}, 200),
+        (LAN_ADDRESS, "/", {}, 403),
+        (LAN_ADDRESS, "/api/admin/state", {}, 403),
+        (LAN_ADDRESS, "/api/party/state", {}, 403),
+        (LAN_ADDRESS, "/api/admin/state", {"X-Forwarded-For": "127.0.0.1"}, 403),
+        (DOCKER_ADDRESS, "/api/party/state", {"X-Guest-Key": GUEST_KEY}, 200),
+        (DOCKER_ADDRESS, "/api/party/state", {"X-Guest-Key": "wrong"}, 403),
+        (DOCKER_ADDRESS, "/api/admin/state", {"X-Guest-Key": GUEST_KEY}, 403),
+        (DOCKER_ADDRESS, "/api/party/../admin/state", {"X-Guest-Key": GUEST_KEY}, 403),
+        (DOCKER_ADDRESS, "/api/party/%2e%2e/admin/state", {"X-Guest-Key": GUEST_KEY}, 404),
+    ],
+)
+def test_who_may_open_what(app: FastAPI, address: str, path: str, headers: dict[str, str], expected: int):
+    assert make_client(app, address).get(path, headers=headers).status_code == expected
+
+
+def test_guest_adds_moves_and_removes_songs(guest_app: FastAPI):
+    guest = make_client(guest_app, LAN_ADDRESS)
+    guest.headers.update(PARTY_HEADERS)
+
+    added = [guest.post("/api/party/queue", json=make_add_request(number)) for number in (1, 2, 3)]
+    moved = guest.post(f"/api/party/queue/{added[2].json()['id']}/move", json={"position": 0})
+    removed = guest.delete(f"/api/party/queue/{added[0].json()['id']}")
+    state = guest.get("/api/party/state").json()
+
+    assume([answer.status_code for answer in (*added, moved, removed)] == [201, 201, 201, 204, 204])
+    assume([entry["song"]["name"] for entry in state["queue"]] == ["Song 3", "Song 2"])
+    assume(guest.delete(f"/api/party/queue/{added[0].json()['id']}").status_code == 404)
+
+
+def test_duplicate_is_only_added_after_a_warning(guest_app: FastAPI):
+    guest = make_client(guest_app, LAN_ADDRESS)
+    guest.headers.update(PARTY_HEADERS)
+    guest.post("/api/party/queue", json=make_add_request(1))
+
+    warning = guest.post("/api/party/queue", json=make_add_request(1))
+    confirmed = guest.post("/api/party/queue", json=make_add_request(1, is_confirmed=True))
+
+    assume((warning.status_code, warning.json()["reason"]) == (409, "in_queue"))
+    assume(confirmed.status_code == 201)
+
+
+@pytest.mark.parametrize("path", ["/api/admin/state", "/api/speaker/token", "/tv", "/static/host/admin.html"])
+def test_guest_page_has_nothing_of_the_host(guest_app: FastAPI, path: str):
+    assert make_client(guest_app, LAN_ADDRESS).get(path, headers=PARTY_HEADERS).status_code == 404
+
+
+def test_guest_needs_the_code_of_the_qr(guest_app: FastAPI):
+    guest = make_client(guest_app, LAN_ADDRESS)
+
+    assume(guest.get("/api/party/state").status_code == 401)
+    assume(guest.get("/api/party/state", headers={"X-Party-Code": "guess"}).status_code == 401)
+    assume(guest.get("/").status_code == 200)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"uri": "spotify:episode:0000000000000000000001"},
+        {"image_url": "https://evil.example/pixel.png"},
+        {"name": "x" * 301},
+    ],
+)
+def test_made_up_song_is_refused(guest_app: FastAPI, party: Party, changes: dict[str, str]):
+    song = make_song(1).model_dump() | changes
+
+    answer = make_client(guest_app, LAN_ADDRESS).post(
+        "/api/party/queue", json={"song": song, "guest": "Noor"}, headers=PARTY_HEADERS
+    )
+
+    assume(answer.status_code == 422)
+    assume(party.get_state().queue == [])
+
+
+def test_one_phone_cannot_flood_the_queue(guest_app: FastAPI, spotify: FakeSpotify):
+    guest = make_client(guest_app, LAN_ADDRESS)
+    guest.headers.update(PARTY_HEADERS)
+
+    statuses = Counter(guest.get("/api/party/search?q=song 1").status_code for _ in range(60))
+    other = guest.get("/api/party/search?q=song 1", headers={"X-Guest-Id": "phone-2"})
+    spotify.sleep(61)
+    later = guest.get("/api/party/search?q=song 1")
+
+    assume(statuses == {200: 40, 429: 20})
+    assume((other.status_code, later.status_code) == (200, 200))
+
+
+@pytest.mark.slow
+def test_party_of_25_guests(guest_app: FastAPI, spotify: FakeSpotify, started: Conductor, catalog: FakeCatalog):
+    """Each phone asks for the queue every 3 s, and adds a song every 5 minutes after typing for it 4 times."""
+    n_guests, n_seconds = 25, 1200
+    randomness = random.Random(1)
+    statuses: Counter[tuple[str, int]] = Counter()
+    added: list[int] = []
+
+    async def act(phone: httpx.AsyncClient, second: int, guest: int) -> None:
+        if (second + guest) % 3 == 0:
+            answer = await phone.get("/api/party/state")
+            statuses["state", answer.status_code] += 1
+        seconds_into_song_choice = (second + guest * 12) % 300
+        if seconds_into_song_choice in (0, 2, 4, 6):
+            answer = await phone.get(f"/api/party/search?q=song {randomness.randrange(1, 900)}")
+            statuses["search", answer.status_code] += 1
+        if seconds_into_song_choice == 10:
+            number = len(added) + 1
+            answer = await phone.post("/api/party/queue", json=make_add_request(number))
+            statuses["add", answer.status_code] += 1
+            added.append(number)
+
+    async def party() -> None:
+        phones = [
+            httpx.AsyncClient(
+                transport=httpx.ASGITransport(guest_app),
+                base_url="http://party",
+                headers=PARTY_HEADERS | {"X-Guest-Id": f"phone-{guest}"},
+            )
+            for guest in range(n_guests)
+        ]
+        for second in range(n_seconds):
+            await asyncio.gather(*(act(phone, second, guest) for guest, phone in enumerate(phones)))
+            let_time_pass(spotify, started, 1)
+
+    asyncio.run(party())
+
+    busiest = max(sum(start <= at < start + 30 for at in catalog.searched_at) for start in range(n_seconds))
+    guest_songs = [number for number in spotify.history if number < 1000]
+    assume({status for (_, status) in statuses} <= {200, 201}, statuses)
+    assume(statuses["add", 201] == n_guests * n_seconds // 300)
+    assume(busiest <= 30)
+    assume(len(guest_songs) >= n_seconds // 180 - 1)
+    assume(guest_songs == added[: len(guest_songs)])
+
+
+def test_speaker_page_steers_the_party(app: FastAPI, party: Party, started: Conductor):
+    party.add(make_song(1), "Noor", is_confirmed=True)
+    tv = make_client(app, "127.0.0.1")
+    report = {"device_id": "tv", "song": make_song(1000).model_dump(), "is_playing": True, "is_active": True}
+
+    tv.post("/api/speaker/report", json=report | {"progress_ms": 170_000})
+    started.tick()
+    state = tv.get("/api/admin/state").json()
+
+    assume(state["next_up"]["guest"] == "Noor")
+    assume(state["now_playing"]["song"]["name"] == "Song 1000")
+    assume(state["has_own_speaker"] is True)
+
+
+def test_qr_code_is_an_image(app: FastAPI):
+    answer = make_client(app, "127.0.0.1").get("/api/admin/qr.svg")
+
+    assume(answer.headers["content-type"] == "image/svg+xml")
+    assume(answer.text.startswith("<svg xmlns="))

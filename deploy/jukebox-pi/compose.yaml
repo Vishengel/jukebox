@@ -1,0 +1,36 @@
+services:
+  jukebox:
+    image: ghcr.io/vishengel/jukebox:latest
+    container_name: jukebox
+    # On the Pi's own network, so it can tell the TV page on the Pi and the host's Tailscale devices, which may do
+    # everything, from the rest. The admin page is on port 4570, the TV page on /tv
+    network_mode: host
+    environment:
+      TZ: CET-1CEST,M3.5.0,M10.5.0/3
+    env_file: .env
+    volumes:
+      - jukebox-data:/data
+    restart: unless-stopped
+
+  # The page for guests, the only part that goes on the internet. It gets no Spotify login
+  jukebox-guests:
+    image: ghcr.io/vishengel/jukebox:latest
+    container_name: jukebox-guests
+    command: ["python", "-m", "jukebox.web.guest_app"]
+    ports:
+      - 127.0.0.1:4571:4571 # Only for Tailscale Funnel on the Pi itself
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    environment:
+      PARTY_CODE: ${PARTY_CODE}
+      GUEST_KEY: ${GUEST_KEY}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 100
+    restart: unless-stopped
+
+volumes:
+  jukebox-data: null

@@ -1,6 +1,6 @@
 // Makes the TV page a Spotify speaker, with Spotify's player for web pages. It needs the browser's DRM (Widevine, in
 // the Pi's Chromium). It tells the jukebox what plays, so the jukebox doesn't need to keep asking Spotify
-import { callApi } from "/static/guest/party.js";
+import { callApi } from "/assets/guest/party.js";
 
 const SPEAKER_NAME = "Woonkamer";
 const REPORT_MS = 4000;

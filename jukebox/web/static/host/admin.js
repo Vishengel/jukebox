@@ -1,5 +1,5 @@
-import { callApi, create, PartyPage } from "/static/guest/party.js";
-import { PlaylistPicker } from "/static/host/playlist-picker.js";
+import { callApi, create, PartyPage } from "/assets/guest/party.js";
+import { PlaylistPicker } from "/assets/host/playlist-picker.js";
 
 const REFRESH_MS = 3000;
 const playButton = document.querySelector("#play");

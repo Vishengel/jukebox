@@ -1,5 +1,6 @@
 import asyncio
 import random
+import re
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
@@ -146,7 +147,7 @@ def test_duplicate_is_only_added_after_a_warning(guest_app: FastAPI):
     assume(confirmed.status_code == 201)
 
 
-@pytest.mark.parametrize("path", ["/api/admin/state", "/api/speaker/token", "/tv", "/static/host/admin.html"])
+@pytest.mark.parametrize("path", ["/api/admin/state", "/api/speaker/token", "/tv", "/assets/host/admin.html"])
 def test_guest_page_has_nothing_of_the_host(guest_app: FastAPI, path: str):
     assert make_client(guest_app, LAN_ADDRESS).get(path, headers=PARTY_HEADERS).status_code == 404
 
@@ -255,6 +256,30 @@ def test_playlists_keep_their_order_without_the_empty_ones(app: FastAPI):
     playlists = make_client(app, "127.0.0.1").get("/api/admin/playlists").json()
 
     assert [(playlist["name"], playlist["is_own"]) for playlist in playlists] == [("Zwoar", True), ("Untitled", False)]
+
+
+def test_guest_song_that_just_started_is_shown_as_playing(app: FastAPI, party: Party, started: Conductor):
+    party.add(make_song(1), "Noor", is_confirmed=True)
+    started.on_speaker_report("tv", make_song(1000), is_playing=True, progress_ms=170_000, is_active=True)
+    started.tick()
+
+    started.on_speaker_report("tv", make_song(1), is_playing=True, progress_ms=0, is_active=True)
+    state = make_client(app, "127.0.0.1").get("/api/admin/state").json()
+
+    assume(state["now_playing"]["guest"] == "Noor")
+    assume(state["next_up"] is None)
+
+
+def test_browser_asks_for_new_files_after_an_update(app: FastAPI, guest_app: FastAPI):
+    host, guest = make_client(app, "127.0.0.1"), make_client(guest_app, LAN_ADDRESS)
+    pages = [host.get("/"), host.get("/tv"), guest.get("/")]
+    paths = {path for page in pages for path in re.findall(r'(?:href|src)="(/assets/[^"]+)"', page.text)}
+
+    files = [(guest if path.startswith("/assets/guest/") else host).get(path) for path in paths]
+
+    assume(len(files) >= 7)
+    assume({(file.status_code, file.headers["cache-control"]) for file in files} == {(200, "no-cache")})
+    assume({page.headers["cache-control"] for page in pages} == {"no-cache"})
 
 
 def test_qr_code_is_an_image(app: FastAPI):

@@ -1,4 +1,4 @@
-import { callApi, create, createPill } from "/static/guest/party.js";
+import { callApi, create, createPill } from "/assets/guest/party.js";
 
 const REFRESH_MS = 1000;
 const ADDED_MS = 6000;

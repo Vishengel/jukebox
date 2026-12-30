@@ -25,13 +25,13 @@ from fastapi import (
     Response,
 )
 from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, SecretStr
 from pydantic_settings import BaseSettings
 
 from jukebox.log_config import LOG_CONFIG
 from jukebox.web.access import GUEST_KEY_HEADER
 from jukebox.web.api_models import AddSongRequest, MoveSongRequest
+from jukebox.web.assets import Assets
 from jukebox.web.request_limiter import RequestLimiter
 
 STATIC_PATH = Path(__file__).parent / "static" / "guest"
@@ -134,7 +134,7 @@ def create_guest_app(
     def get_page() -> FileResponse:
         return FileResponse(STATIC_PATH / "index.html", headers=SECURITY_HEADERS)
 
-    app.mount("/static/guest", StaticFiles(directory=STATIC_PATH), name="static")
+    app.mount("/assets/guest", Assets(directory=STATIC_PATH), name="assets")
     return app
 
 

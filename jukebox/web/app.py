@@ -8,7 +8,6 @@ from typing import Annotated
 import segno
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
 from selecta import MusicProvider, ProviderError
 from selecta.spotify import SpotifyClient
 
@@ -40,10 +39,9 @@ from jukebox.web.api_models import (
     SpeakerRequest,
     SpeakerView,
 )
+from jukebox.web.assets import NO_CACHE_HEADERS, Assets
 
 STATIC_PATH = Path(__file__).parent / "static"
-# A browser may otherwise keep a page for hours after an update; it now asks each time
-PAGE_HEADERS: dict[str, str] = {"Cache-Control": "no-cache"}
 STARTED_AT = datetime.now(UTC)
 MAX_UPCOMING_SONGS: int = 12
 STATUS_PER_ERROR: dict[type[JukeboxError], int] = {
@@ -87,18 +85,20 @@ def create_app(config: Config, services: Services) -> FastAPI:
     def get_party_view() -> PartyView:
         state = party.get_state()
         now = conductor.get_now_playing()
-        now_playing = None
+        now_playing, current, next_up = None, state.current, state.next_up
         if now and now.song:
-            is_guest_song = state.current is not None and state.current.song.is_same_as(now.song)
+            if next_up and next_up.song.is_same_as(now.song) and not (current and current.song.is_same_as(now.song)):
+                current, next_up = next_up, None  # It just started, the conductor sees that within a second
+            is_guest_song = current is not None and current.song.is_same_as(now.song)
             now_playing = NowPlaying(
                 song=now.song,
-                guest=state.current.guest if state.current and is_guest_song else None,
+                guest=current.guest if current and is_guest_song else None,
                 is_playing=now.is_playing,
                 progress_ms=now.progress_ms,
             )
         return PartyView(
             now_playing=now_playing,
-            next_up=state.next_up,
+            next_up=next_up,
             queue=state.queue,
             upcoming_songs=conductor.upcoming_songs[:MAX_UPCOMING_SONGS],
             host_name=config.host_name,
@@ -217,13 +217,13 @@ def create_app(config: Config, services: Services) -> FastAPI:
 
     @app.get("/tv")
     def get_tv_page() -> FileResponse:
-        return FileResponse(STATIC_PATH / "host" / "tv.html", headers=PAGE_HEADERS)
+        return FileResponse(STATIC_PATH / "host" / "tv.html", headers=NO_CACHE_HEADERS)
 
     @app.get("/")
     def get_admin_page() -> FileResponse:
-        return FileResponse(STATIC_PATH / "host" / "admin.html", headers=PAGE_HEADERS)
+        return FileResponse(STATIC_PATH / "host" / "admin.html", headers=NO_CACHE_HEADERS)
 
-    app.mount("/static", StaticFiles(directory=STATIC_PATH), name="static")
+    app.mount("/assets", Assets(directory=STATIC_PATH), name="assets")
     return app
 
 

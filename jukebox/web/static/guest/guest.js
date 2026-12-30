@@ -1,4 +1,4 @@
-import { createPill, PartyPage } from "/static/guest/party.js";
+import { createPill, PartyPage } from "/assets/guest/party.js";
 
 const CODE_KEY = "jukebox-code";
 const NAME_KEY = "jukebox-name";

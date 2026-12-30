@@ -1,5 +1,5 @@
 // The list of the host's playlists. Spotify tells nothing about their folders, so this has a search and two groups
-import { create } from "/static/guest/party.js";
+import { create } from "/assets/guest/party.js";
 
 const SORT_KEY = "jukebox-playlist-sort";
 const ALPHABETICAL = "alphabetical";

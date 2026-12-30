@@ -103,7 +103,11 @@ class Conductor:
     def skip(self) -> None:
         with self._command_lock:
             device_id = self._find_device_id()
-            if self._party.get_state().next_up is None and self._hand_over():
+            state = self._party.get_state()
+            if state.is_playlist_switch_pending and state.next_up is None and not state.queue:
+                self._start_playlist()  # A skip would first play a song of the previous playlist
+                return
+            if state.next_up is None and self._hand_over():
                 self._sleep(QUEUE_SETTLE_SECONDS)
             self._player.skip(device_id)
 
@@ -120,7 +124,7 @@ class Conductor:
                 state.is_paused = False
 
     def set_playlist(self, playlist: BasePlaylist) -> None:
-        """Switch the host's playlist. A guest's song that plays now is finished first."""
+        """Switch the host's playlist. The guests' songs that play now or are in the queue go first."""
         with self._party.change() as state:
             state.playlist = playlist
             state.is_playlist_switch_pending = state.is_on

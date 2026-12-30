@@ -17,6 +17,7 @@ from selecta.spotify import SpotifyClient
 
 from jukebox.conductor import Conductor
 from jukebox.config import Config
+from jukebox.models import BasePlaylist
 from jukebox.party import Party
 from jukebox.song_search import SongSearch
 from jukebox.web.app import Services, create_app
@@ -268,6 +269,39 @@ def test_guest_song_that_just_started_is_shown_as_playing(app: FastAPI, party: P
 
     assume(state["now_playing"]["guest"] == "Noor")
     assume(state["next_up"] is None)
+
+
+def test_songs_of_the_previous_playlist_are_gone_after_a_switch(
+    app: FastAPI, spotify: FakeSpotify, party: Party, started: Conductor
+):
+    party.add(make_song(1), "Noor", is_confirmed=True)
+    started.skip()
+    let_time_pass(spotify, started, 3)
+    host = make_client(app, "127.0.0.1")
+    before = host.get("/api/admin/state").json()
+
+    host.put("/api/admin/playlist", json={"uri": "spotify:playlist:other", "name": "Other"})
+    let_time_pass(spotify, started, 3)
+    after = host.get("/api/admin/state").json()
+
+    assume(len(before["upcoming_songs"]) == 12)
+    assume((after["upcoming_songs"], after["is_playlist_switch_pending"]) == ([], True))
+    assume(after["now_playing"]["guest"] == "Noor")
+
+
+def test_skip_goes_straight_to_the_new_playlist(spotify: FakeSpotify, party: Party, started: Conductor):
+    party.add(make_song(1), "Noor", is_confirmed=True)
+    started.skip()
+    let_time_pass(spotify, started, 3)
+    started.set_playlist(BasePlaylist(uri="spotify:playlist:other", name="Other"))
+    n_played = len(spotify.history)
+
+    started.skip()
+    let_time_pass(spotify, started, 5)
+
+    assume(len(spotify.history) == n_played + 1)  # No song of the previous playlist in between
+    assume(not party.get_state().is_playlist_switch_pending)
+    assume(party.get_state().current is None)
 
 
 def test_browser_asks_for_new_files_after_an_update(app: FastAPI, guest_app: FastAPI):

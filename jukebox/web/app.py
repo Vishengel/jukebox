@@ -100,7 +100,8 @@ def create_app(config: Config, services: Services) -> FastAPI:
             now_playing=now_playing,
             next_up=next_up,
             queue=state.queue,
-            upcoming_songs=conductor.upcoming_songs[:MAX_UPCOMING_SONGS],
+            # Those are still of the previous playlist while a switch waits for the guests' songs
+            upcoming_songs=[] if state.is_playlist_switch_pending else conductor.upcoming_songs[:MAX_UPCOMING_SONGS],
             host_name=config.host_name,
         )
 

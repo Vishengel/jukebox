@@ -25,3 +25,8 @@ sudo tailscale funnel --https=8443 off
 
 Never point Funnel at port 4570, which has the host's pages. For a new party,
 put a new `PARTY_CODE` in `.env`, so old links stop working.
+
+## Updating
+
+Pull the new image and start the stack again; the queue stays. While the music is on, the TV keeps its old page, as that
+page is the speaker. Show the new one with `sh jukebox-tv.sh on`: the music stops for some seconds and comes back.

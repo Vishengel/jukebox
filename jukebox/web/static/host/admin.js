@@ -32,6 +32,9 @@ async function refresh() {
   document.querySelector("#playlist-name").textContent = state.playlist?.name ?? "Pick a playlist";
   document.querySelector("#skip").disabled = !state.is_on;
   document.querySelector("#switching").hidden = !state.is_playlist_switch_pending;
+  const afterQueue = document.querySelector("#after-queue");
+  afterQueue.textContent = `Then your playlist ${state.playlist?.name}`;
+  afterQueue.hidden = !state.playlist;
   const text = !state.is_logged_in ? "Not logged in to Spotify. Log in as described in SETUP.md." : state.problem;
   problem.textContent = text ?? "";
   problem.hidden = !text;

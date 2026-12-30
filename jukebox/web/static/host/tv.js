@@ -144,7 +144,10 @@ function renderList(view) {
 
   document.querySelector("#list-title").textContent = isGuestList
     ? "Up next"
-    : shown.length ? `Up next from ${view.host_name}'s playlist` : "Nothing up next yet";
+    : shown.length || view.is_playlist_switch_pending ? `Up next from ${view.host_name}'s playlist` : "Nothing up next yet";
+  const switching = document.querySelector("#switching");
+  switching.textContent = `${view.host_name} picked another playlist. It starts after this song.`;
+  switching.hidden = isGuestList || !view.is_playlist_switch_pending;
   document.querySelector("#invite-title").textContent = isGuestList ? "Add your song" : "Yours plays next";
   const nMore = isGuestList ? lines.length - shown.length : 0;
   more.textContent = nMore ? `${nMore} more after these` : "";

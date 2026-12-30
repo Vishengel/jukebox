@@ -35,6 +35,11 @@ class AdminView(PartyView):
     problem: str | None
 
 
+class PlaylistView(BasePlaylist):
+    owner_name: str | None
+    is_own: bool | None
+
+
 class AddSongRequest(BaseModel):
     song: RequestedSong
     guest: str = Field(min_length=1, max_length=MAX_GUEST_NAME_LENGTH)

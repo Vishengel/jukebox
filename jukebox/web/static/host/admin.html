@@ -20,9 +20,11 @@
     </div>
   </div>
   <p id="problem" class="problem" role="alert" hidden></p>
-  <label class="field">Your playlist, for when nobody adds a song
-    <select id="playlist"></select>
-  </label>
+  <div class="field"><span id="playlist-label">Your playlist, for when nobody adds a song</span>
+    <button id="playlist" class="choice" aria-labelledby="playlist-label playlist-name" aria-haspopup="dialog">
+      <span id="playlist-name">Pick a playlist</span>
+    </button>
+  </div>
   <p id="switching" class="quiet" hidden>Starts after the guest's song that plays now.</p>
   <label class="field">Speaker
     <select id="speaker"></select>
@@ -41,6 +43,21 @@
     <img class="qr" src="/api/admin/qr.svg" alt="QR code of the guests' page">
   </details>
 </main>
+<dialog id="picker" aria-label="Pick a playlist">
+  <div class="picker-top">
+    <div class="picker-search">
+      <input id="picker-search" type="search" placeholder="Search your playlists" aria-label="Search your playlists"
+        autocomplete="off" enterkeyhint="search">
+      <button id="picker-close" class="secondary">Close</button>
+    </div>
+    <div class="picker-options">
+      <button data-group="own" class="chip">Yours</button>
+      <button data-group="followed" class="chip">Followed</button>
+      <button id="picker-sort" class="chip sort"></button>
+    </div>
+  </div>
+  <div id="picker-list"></div>
+</dialog>
 <div id="message" class="message" role="status" hidden></div>
 </body>
 </html>

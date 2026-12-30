@@ -11,7 +11,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from pytest_assume.plugin import assume
-from selecta import MusicProvider, Track
+from selecta import MusicProvider, Playlist, ProviderRef, Track
 from selecta.spotify import SpotifyClient
 
 from jukebox.conductor import Conductor
@@ -49,6 +49,13 @@ class FakeCatalog:
         self.searched_at.append(self._clock())
         number = int(query.split()[-1])
         return [make_track(number + offset) for offset in range(limit)]
+
+    def fetch_user_playlists(self) -> list[Playlist]:
+        rows = [("abc", "Zwoar", 5, True), ("def", " ", 3, False), ("ghi", "Leeg", 0, True)]
+        return [
+            Playlist(ProviderRef("spotify", f"spotify:playlist:{uri}"), name, n_tracks, "Jelle", is_own)
+            for uri, name, n_tracks, is_own in rows
+        ]
 
 
 @pytest.fixture
@@ -242,6 +249,12 @@ def test_speaker_page_steers_the_party(app: FastAPI, party: Party, started: Cond
     assume(state["next_up"]["guest"] == "Noor")
     assume(state["now_playing"]["song"]["name"] == "Song 1000")
     assume(state["has_own_speaker"] is True)
+
+
+def test_playlists_keep_their_order_without_the_empty_ones(app: FastAPI):
+    playlists = make_client(app, "127.0.0.1").get("/api/admin/playlists").json()
+
+    assert [(playlist["name"], playlist["is_own"]) for playlist in playlists] == [("Zwoar", True), ("Untitled", False)]
 
 
 def test_qr_code_is_an_image(app: FastAPI):

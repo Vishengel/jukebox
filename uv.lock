@@ -761,7 +761,7 @@ wheels = [
 [[package]]
 name = "selecta"
 version = "0.1.0"
-source = { git = "https://github.com/Vishengel/selecta?branch=main#7a32f11ad0bcb9ac398f6c14f6aeb89f0c904a0f" }
+source = { git = "https://github.com/Vishengel/selecta?branch=main#d2bf0fe9b5919775aabcaa275c82d1f88ea591dd" }
 
 [package.optional-dependencies]
 spotify = [

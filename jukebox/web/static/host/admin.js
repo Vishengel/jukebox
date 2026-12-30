@@ -1,15 +1,18 @@
 import { callApi, create, PartyPage } from "/static/guest/party.js";
+import { PlaylistPicker } from "/static/host/playlist-picker.js";
 
 const REFRESH_MS = 3000;
 const playButton = document.querySelector("#play");
-const playlistSelect = document.querySelector("#playlist");
+const playlistButton = document.querySelector("#playlist");
 const speakerSelect = document.querySelector("#speaker");
 const problem = document.querySelector("#problem");
 
 let state = null;
 let playlists = [];
+let areSpeakersLoaded = false;
 
 const page = new PartyPage({ getGuest: () => state?.host_name ?? "Host" });
+const picker = new PlaylistPicker((playlist) => act("PUT", "playlist", playlist));
 
 function addOption(select, value, label) {
   const option = create("option", "", label);
@@ -26,23 +29,29 @@ async function refresh() {
   }
   playButton.textContent = !state.is_on ? "Start the music" : state.is_paused ? "Play" : "Pause";
   playButton.disabled = !state.playlist;
+  document.querySelector("#playlist-name").textContent = state.playlist?.name ?? "Pick a playlist";
   document.querySelector("#skip").disabled = !state.is_on;
   document.querySelector("#switching").hidden = !state.is_playlist_switch_pending;
   const text = !state.is_logged_in ? "Not logged in to Spotify. Log in as described in SETUP.md." : state.problem;
   problem.textContent = text ?? "";
   problem.hidden = !text;
-  if (state.is_logged_in && !playlists.length) loadChoices();
+  if (state.is_logged_in && !areSpeakersLoaded) {
+    areSpeakersLoaded = true;
+    loadSpeakers();
+  }
 }
 
-async function loadChoices() {
-  playlists = await callApi("GET", "/api/admin/playlists").catch((error) => (page.show(error.message), []));
-  playlistSelect.replaceChildren();
-  if (!state.playlist) addOption(playlistSelect, "", "Pick a playlist");
-  const isListed = playlists.some((playlist) => playlist.uri === state.playlist?.uri);
-  if (state.playlist && !isListed) addOption(playlistSelect, state.playlist.uri, state.playlist.name);
-  for (const playlist of playlists) addOption(playlistSelect, playlist.uri, playlist.name);
-  playlistSelect.value = state.playlist?.uri ?? "";
-  await loadSpeakers();
+async function openPicker() {
+  playlistButton.disabled = true;
+  try {
+    // Once per visit: a long list takes Spotify a few requests
+    if (!playlists.length) playlists = await callApi("GET", "/api/admin/playlists");
+    picker.open(playlists, state?.playlist?.uri);
+  } catch (error) {
+    page.show(error.message);
+  } finally {
+    playlistButton.disabled = false;
+  }
 }
 
 async function loadSpeakers() {
@@ -69,10 +78,7 @@ document.querySelector("#skip").addEventListener("click", async (event) => {
   event.target.disabled = true;
   await act("POST", "skip");
 });
-playlistSelect.addEventListener("change", () => {
-  const playlist = playlists.find((candidate) => candidate.uri === playlistSelect.value);
-  if (playlist) act("PUT", "playlist", playlist);
-});
+playlistButton.addEventListener("click", openPicker);
 speakerSelect.addEventListener("change", async () => {
   await act("PUT", "speaker", { name: speakerSelect.value });
   loadSpeakers();

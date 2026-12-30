@@ -35,6 +35,7 @@ from jukebox.web.api_models import (
     NowPlaying,
     PartyView,
     PlayerToken,
+    PlaylistView,
     SpeakerReport,
     SpeakerRequest,
     SpeakerView,
@@ -160,10 +161,18 @@ def create_app(config: Config, services: Services) -> FastAPI:
         conductor.resume()
 
     @app.get("/api/admin/playlists")
-    def get_playlists() -> list[BasePlaylist]:
+    def get_playlists() -> list[PlaylistView]:
+        """Get the playlists with songs in them, in the order of the Spotify app."""
         return [
-            BasePlaylist(uri=playlist.ref.native_id, name=playlist.name, n_tracks=playlist.n_tracks)
+            PlaylistView(
+                uri=playlist.ref.native_id,
+                name=playlist.name.strip() or "Untitled",
+                n_tracks=playlist.n_tracks,
+                owner_name=playlist.owner_name,
+                is_own=playlist.is_own,
+            )
             for playlist in services.provider.fetch_user_playlists()
+            if playlist.n_tracks != 0
         ]
 
     @app.put("/api/admin/playlist", status_code=204)

@@ -111,9 +111,8 @@ function renderNowPlaying(view) {
     return;
   }
   const { song, guest } = nowPlaying;
-  who.replaceChildren(
-    ...(guest ? [createPill(guest), create("span", "", "picked this")] : [create("span", "playlist", `From ${getPlaylistText(view)}`)]),
-  );
+  if (guest) who.replaceChildren(createPill(guest), create("span", "", "picked this"));
+  else who.replaceChildren(create("span", "playlist", view.playlist_name ? `From ${getPlaylistText(view)}` : ""));
   fitWho(who);
   if (song.uri === songUri) return;
   songUri = song.uri;
@@ -157,9 +156,12 @@ function renderList(view) {
   document.querySelector("#list-title").textContent = isGuestList
     ? "Up next"
     : view.playlist_name ? `Queue is empty. Next up: ${getPlaylistText(view)}` : "Nothing up next yet";
+  const isCalling = !isGuestList && !view.playlist_name && Boolean(view.default_song);
+  document.querySelector("#call").hidden = !isCalling;
+  document.querySelector("#list-title").hidden = isCalling;
   const switching = document.querySelector("#switching");
   switching.textContent = "Starts after this song";
-  switching.hidden = isGuestList || !view.is_playlist_switch_pending;
+  switching.hidden = isGuestList || isCalling || !view.is_playlist_switch_pending;
   document.querySelector("#invite-title").textContent = isGuestList ? "Add your song" : "Join the jukebox";
   document.querySelector("#invite-how").textContent = isGuestList ? "Scan with your phone" : "Scan, and your song plays next";
   const afterList = document.querySelector("#after-list");

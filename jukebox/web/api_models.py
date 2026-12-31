@@ -24,11 +24,11 @@ class PartyView(BaseModel):
 
 
 class AdminView(PartyView):
-    host_name: str
     started_at: datetime  # Of the app, so the TV page knows when it was updated
     is_on: bool
     is_paused: bool
     playlist: BasePlaylist | None
+    default_song: Song | None
     is_playlist_switch_pending: bool
     speaker_name: str
     has_own_speaker: bool

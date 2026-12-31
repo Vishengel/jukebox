@@ -35,6 +35,7 @@ class FakeSpotify:
         self.devices = [SPEAKER]
         self.n_transfers = 0
         self._playlist_position = 0
+        self._context = self.playlist  # What plays when the queue is empty
 
     def clock(self) -> float:
         return self.now
@@ -48,7 +49,7 @@ class FakeSpotify:
         if self.queue:
             self.current = self.queue.pop(0)
         else:
-            self.current = self.playlist[self._playlist_position % len(self.playlist)]
+            self.current = self._context[self._playlist_position % len(self._context)]
             self._playlist_position += 1
         self.started_at = started_at
         self.history.append(int(self.current.ref.native_id.rsplit(":")[-1]))
@@ -63,14 +64,21 @@ class FakeSpotify:
         return PlaybackState(self.paused_at is None, SPEAKER, self.current, round(progress_seconds * 1000))
 
     def fetch_upcoming_tracks(self) -> list[Track]:
-        return [*self.queue, *self.playlist[self._playlist_position :]]
+        return [*self.queue, *self._context[self._playlist_position :]]
 
     def play_playlist(self, playlist: ProviderRef, device_id: str, position: int = 0) -> None:
         assert playlist.native_id.startswith("spotify:playlist:") and device_id
-        self._playlist_position = position
+        self._play_context(self.playlist, position)
+
+    def play_tracks(self, tracks: list[ProviderRef], device_id: str) -> None:
+        assert device_id
+        self._play_context([make_track(int(track.native_id.rsplit(":")[-1])) for track in tracks], position=0)
+
+    def _play_context(self, context: list[Track], position: int) -> None:
+        self._context = context
+        self._playlist_position = position + 1
         self.paused_at = None
-        self.current = self.playlist[position]
-        self._playlist_position += 1
+        self.current = context[position]
         self.started_at = self.now
         self.history.append(int(self.current.ref.native_id.rsplit(":")[-1]))
 

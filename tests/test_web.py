@@ -330,6 +330,18 @@ def test_guests_see_the_playlist_but_not_who_picked_it(guest_app: FastAPI, condu
     assume("host_name" not in view)
 
 
+def test_host_picks_a_default_song(app: FastAPI, guest_app: FastAPI):
+    host = make_client(app, TAILSCALE_ADDRESS)
+    song = make_song(1).model_dump()
+    assume(host.put("/api/admin/default-song", json=song).status_code == 204)
+    assume(host.get("/api/admin/state").json()["default_song"]["name"] == "Song 1")
+    assume(host.delete("/api/admin/default-song").status_code == 409)  # Nothing else to play
+    assume(host.put("/api/admin/default-song", json=song | {"uri": "javascript:alert()"}).status_code == 422)
+    guest = make_client(guest_app, LAN_ADDRESS)
+    path = f"{PARTY_PATH}/api/admin/default-song"
+    assume(guest.put(path, json=song, headers=PARTY_HEADERS).status_code == 404)
+
+
 def test_skip_goes_straight_to_the_new_playlist(spotify: FakeSpotify, party: Party, started: Conductor):
     party.add(make_song(1), "Noor", is_confirmed=True)
     started.skip()

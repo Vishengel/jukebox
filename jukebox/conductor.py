@@ -22,6 +22,7 @@ POLL_SECONDS: float = 5.0  # Without the TV page: how often Spotify is asked wha
 RETRY_SECONDS: float = 4.0
 RECOVER_AFTER_SECONDS: float = 8.0  # How long the TV page may be idle while the music should play
 MIN_REWIND_MS: int = 10_000
+N_DEFAULT_SONG_REPEATS: int = 50  # Hours of it, so it goes on even if Spotify wouldn't repeat it
 
 
 @dataclass(frozen=True)
@@ -38,6 +39,7 @@ class Conductor:
     """
     Keeps the music going. The host's playlist plays on Spotify, which does the transitions itself; shortly before the
     end of a song, the first song of the guests' queue goes into Spotify's own queue, which plays before the playlist.
+    Without a playlist, the host's default song takes its place.
     """
 
     def __init__(
@@ -98,14 +100,14 @@ class Conductor:
 
     def start(self) -> None:
         with self._command_lock:
-            self._start_playlist()
+            self._start_base()
 
     def skip(self) -> None:
         with self._command_lock:
             device_id = self._find_device_id()
             state = self._party.get_state()
             if state.is_playlist_switch_pending and state.next_up is None and not state.queue:
-                self._start_playlist()  # A skip would first play a song of the previous playlist
+                self._start_base()  # A skip would first play a song of the previous playlist
                 return
             if state.next_up is None and self._hand_over():
                 self._sleep(QUEUE_SETTLE_SECONDS)
@@ -128,6 +130,22 @@ class Conductor:
         with self._party.change() as state:
             state.playlist = playlist
             state.is_playlist_switch_pending = state.is_on
+
+    def clear_playlist(self) -> None:
+        """Go on with the default song, after the guests' songs."""
+        with self._party.change() as state:
+            if state.default_song is None:
+                raise NoPlaylistError("Pick a default song first, or there is nothing left to play")
+            state.is_playlist_switch_pending = state.is_on and state.playlist is not None
+            state.playlist = None
+
+    def set_default_song(self, song: Song | None) -> None:
+        with self._party.change() as state:
+            if song is None and state.playlist is None:
+                raise NoPlaylistError("Pick a playlist first, or there is nothing left to play")
+            state.default_song = song
+            if state.playlist is None:
+                state.is_playlist_switch_pending = state.is_on
 
     def set_speaker(self, speaker_name: str) -> None:
         with self._command_lock:
@@ -204,7 +222,7 @@ class Conductor:
         self._follow_song(observation)
         state = self._party.get_state()
         if state.is_playlist_switch_pending and state.current is None:
-            self._start_playlist()
+            self._start_base()
             return
         if observation.is_playing and state.next_up is None and state.queue and self._is_song_ending(observation):
             self._hand_over()
@@ -244,7 +262,7 @@ class Conductor:
                 return
             except ProviderError as e:
                 logger.warning("Could not go on where the music was: %s", e)
-        self._start_playlist()
+        self._start_base()
 
     def _follow_song(self, observation: Observation) -> None:
         song, previous = observation.song, self._followed
@@ -298,13 +316,18 @@ class Conductor:
         self.upcoming_songs = [Song.from_track(track) for track in self._player.fetch_upcoming_tracks()]
         self._is_upcoming_outdated = False
 
-    def _start_playlist(self) -> None:
-        playlist = self._party.get_state().playlist
-        if playlist is None:
-            raise NoPlaylistError("Pick a playlist first")
+    def _start_base(self) -> None:
+        """Start what plays under the guests' songs: the host's playlist, or else the default song."""
+        state = self._party.get_state()
+        playlist, default_song = state.playlist, state.default_song
+        if playlist is None and default_song is None:
+            raise NoPlaylistError("Pick a playlist or a default song first")
         device_id = self._find_device_id()
-        position = random.randrange(playlist.n_tracks) if playlist.n_tracks else 0
-        self._player.play_playlist(playlist.ref, device_id, position=position)
+        if playlist:
+            position = random.randrange(playlist.n_tracks) if playlist.n_tracks else 0
+            self._player.play_playlist(playlist.ref, device_id, position=position)
+        elif default_song:
+            self._player.play_tracks([default_song.ref] * N_DEFAULT_SONG_REPEATS, device_id)
         with self._party.change() as state:
             state.is_on = True
             state.is_paused = False
@@ -317,7 +340,7 @@ class Conductor:
             self._player.set_shuffle(True, device_id)
             self._player.set_repeat_playlist(True, device_id)
         except ProviderError as e:
-            logger.warning("The playlist plays, but not shuffled or repeated: %s", e)
+            logger.warning("The music plays, but not shuffled or repeated: %s", e)
 
     def _find_device_id(self) -> str:
         speaker_name = self.speaker_name

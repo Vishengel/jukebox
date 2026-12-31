@@ -16,8 +16,10 @@ function getGroup(playlist) {
 }
 
 export class PlaylistPicker {
-  constructor(onPick) {
+  constructor({ onPick, onClear }) {
     this.onPick = onPick;
+    this.onClear = onClear;
+    this.canClear = false;
     this.playlists = [];
     this.currentUri = null;
     this.group = "own";
@@ -45,7 +47,9 @@ export class PlaylistPicker {
     });
   }
 
-  open(playlists, currentUri) {
+  // canClear: whether something else can play without a playlist
+  open(playlists, currentUri, canClear) {
+    this.canClear = canClear && Boolean(currentUri);
     this.playlists = playlists;
     this.currentUri = currentUri;
     const current = playlists.find((playlist) => playlist.uri === currentUri);
@@ -76,6 +80,7 @@ export class PlaylistPicker {
     }
 
     const rows = [];
+    if (this.canClear && !isSearching) rows.push(this.createClearRow());
     for (const group of isSearching ? Object.keys(GROUP_TITLES) : [this.group]) {
       const inGroup = matches.filter((playlist) => getGroup(playlist) === group);
       if (isSearching && inGroup.length) rows.push(create("h2", "", GROUP_TITLES[group]));
@@ -84,6 +89,18 @@ export class PlaylistPicker {
     if (!rows.length) rows.push(create("p", "empty", isSearching ? "No playlist with that name" : "No playlists here"));
     this.list.replaceChildren(...rows);
     this.dialog.scrollTop = 0;
+  }
+
+  createClearRow() {
+    const row = create("button", "song");
+    const words = create("div", "words");
+    words.append(create("div", "title", "No playlist"), create("div", "artist", "Only your default song, over and over"));
+    row.append(words);
+    row.addEventListener("click", () => {
+      this.dialog.close();
+      this.onClear();
+    });
+    return row;
   }
 
   createRow(playlist) {

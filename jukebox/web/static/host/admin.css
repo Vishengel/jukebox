@@ -19,9 +19,9 @@ summary { min-height: 44px; font-weight: 700; cursor: pointer; }
   text-align: left;
 }
 .choice::after { content: ""; flex: none; width: 9px; height: 9px; margin: -4px 4px 0 auto; border: solid var(--quiet); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-#playlist-name { min-width: 0; margin-right: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.choice-name { min-width: 0; margin-right: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-#picker {
+.picker {
   width: 100%;
   max-width: 560px;
   height: 100dvh;
@@ -39,6 +39,6 @@ summary { min-height: 44px; font-weight: 700; cursor: pointer; }
 .chip { min-height: 44px; padding: 8px 13px; font-size: 16px; white-space: nowrap; border: 2px solid var(--line); background: none; }
 .chip[aria-pressed="true"] { border-color: var(--text); background: var(--text); color: var(--ink); }
 .sort { margin-left: auto; padding: 8px 0; border-color: transparent; color: var(--quiet); }
-#picker h2 { margin-top: 20px; }
-#picker .song { min-height: 60px; }
+.picker h2 { margin-top: 20px; }
+.picker .song { min-height: 60px; }
 .current .title { color: var(--accent); }

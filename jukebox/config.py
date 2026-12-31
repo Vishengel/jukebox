@@ -17,7 +17,6 @@ class Config(BaseSettings):
     guest_url: str  # Where guests open the page, e.g. https://raspberrypi.example.ts.net:8443
     # Devices here may use the admin page without Tailscale, e.g. 192.168.1.0/24. Without it only over Tailscale
     home_network: IPv4Network | None = None
-    host_name: str = "Jelle"  # Shown with the songs that are added on the admin page
     speaker_name: str = "Woonkamer"
     port: int = 4570
     data_path: Path = PROJECT_ROOT_PATH / "data"

@@ -22,7 +22,7 @@ from jukebox.exceptions import (
     SpeakerNotFoundError,
     UnknownEntryError,
 )
-from jukebox.models import BasePlaylist, QueueEntry, Song
+from jukebox.models import BasePlaylist, QueueEntry, RequestedSong, Song
 from jukebox.party import Party
 from jukebox.song_search import SongSearch
 from jukebox.web.access import HEALTH_PATH, is_allowed, is_from_this_machine
@@ -96,12 +96,13 @@ def create_app(config: Config, services: Services) -> FastAPI:
                 is_playing=now.is_playing,
                 progress_ms=now.progress_ms,
             )
+        # While a switch waits for the guests' songs, those are still of the previous playlist
+        has_upcoming_songs = state.playlist is not None and not state.is_playlist_switch_pending
         return PartyView(
             now_playing=now_playing,
             next_up=next_up,
             queue=state.queue,
-            # Those are still of the previous playlist while a switch waits for the guests' songs
-            upcoming_songs=[] if state.is_playlist_switch_pending else conductor.upcoming_songs[:MAX_UPCOMING_SONGS],
+            upcoming_songs=conductor.upcoming_songs[:MAX_UPCOMING_SONGS] if has_upcoming_songs else [],
             playlist_name=state.playlist.name if state.playlist else None,
         )
 
@@ -134,11 +135,11 @@ def create_app(config: Config, services: Services) -> FastAPI:
         state = party.get_state()
         return AdminView(
             **get_party_view().model_dump(),
-            host_name=config.host_name,
             started_at=STARTED_AT,
             is_on=state.is_on,
             is_paused=state.is_paused,
             playlist=state.playlist,
+            default_song=state.default_song,
             is_playlist_switch_pending=state.is_playlist_switch_pending,
             speaker_name=conductor.speaker_name,
             has_own_speaker=conductor.has_own_speaker,
@@ -180,6 +181,18 @@ def create_app(config: Config, services: Services) -> FastAPI:
     @app.put("/api/admin/playlist", status_code=204)
     def set_playlist(playlist: BasePlaylist) -> None:
         conductor.set_playlist(playlist)
+
+    @app.delete("/api/admin/playlist", status_code=204)
+    def clear_playlist() -> None:
+        conductor.clear_playlist()
+
+    @app.put("/api/admin/default-song", status_code=204)
+    def set_default_song(song: RequestedSong) -> None:
+        conductor.set_default_song(song)
+
+    @app.delete("/api/admin/default-song", status_code=204)
+    def clear_default_song() -> None:
+        conductor.set_default_song(None)
 
     @app.get("/api/admin/speakers")
     def get_speakers() -> list[SpeakerView]:

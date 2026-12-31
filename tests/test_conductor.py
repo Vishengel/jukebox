@@ -9,6 +9,7 @@ from tests.conftest import PLAYLIST, let_time_pass, make_conductor, make_song
 from tests.fake_spotify import FakeSpotify, make_track
 
 SONG: int = 180
+DEFAULT_SONG: int = 500
 
 
 def add_songs(party: Party, *numbers: int) -> None:
@@ -168,3 +169,99 @@ def test_tv_page_that_restarted_gets_the_music_back(spotify: FakeSpotify, party:
 def test_start_without_playlist_explains_itself(conductor: Conductor):
     with pytest.raises(NoPlaylistError):
         conductor.start()
+
+
+@pytest.fixture
+def on_default_song(conductor: Conductor) -> Conductor:
+    """Conductor with only a default song, which plays."""
+    conductor.set_default_song(make_song(DEFAULT_SONG))
+    conductor.start()
+    return conductor
+
+
+def test_default_song_repeats_until_a_guest_adds_one(spotify: FakeSpotify, party: Party, on_default_song: Conductor):
+    let_time_pass(spotify, on_default_song, 2 * SONG + 10)
+    add_songs(party, 1, 2)
+
+    let_time_pass(spotify, on_default_song, 4 * SONG)
+
+    assume(spotify.history == [DEFAULT_SONG] * 3 + [1, 2] + [DEFAULT_SONG] * 2)
+    assume(party.get_state().current is None)
+
+
+def test_guest_may_add_the_default_song_itself(spotify: FakeSpotify, party: Party, on_default_song: Conductor):
+    add_songs(party, DEFAULT_SONG, 1)
+
+    let_time_pass(spotify, on_default_song, SONG + 10)
+    current = party.get_state().current
+    let_time_pass(spotify, on_default_song, 2 * SONG)
+
+    assume(current is not None)
+    assume(spotify.history == [DEFAULT_SONG, DEFAULT_SONG, 1, DEFAULT_SONG])
+
+
+def test_skip_leaves_the_default_song(spotify: FakeSpotify, party: Party, on_default_song: Conductor):
+    let_time_pass(spotify, on_default_song, 10)
+    add_songs(party, 1)
+
+    on_default_song.skip()
+    let_time_pass(spotify, on_default_song, 5)
+    on_default_song.skip()
+    let_time_pass(spotify, on_default_song, 5)
+
+    assert spotify.history == [DEFAULT_SONG, 1, DEFAULT_SONG]
+
+
+def test_default_song_waits_while_there_is_a_playlist(spotify: FakeSpotify, party: Party, started: Conductor):
+    let_time_pass(spotify, started, 10)
+    started.set_default_song(make_song(DEFAULT_SONG))
+    add_songs(party, 1)
+
+    let_time_pass(spotify, started, 5 * SONG)
+
+    assume(DEFAULT_SONG not in spotify.history)
+    assume(len(spotify.history) == 6)
+
+
+def test_clearing_the_playlist_waits_for_the_guest_song(spotify: FakeSpotify, party: Party, started: Conductor):
+    started.set_default_song(make_song(DEFAULT_SONG))
+    add_songs(party, 1)
+    let_time_pass(spotify, started, SONG + 10)
+
+    started.clear_playlist()
+    let_time_pass(spotify, started, 100)
+    during_song = spotify.history[-1]
+    let_time_pass(spotify, started, 2 * SONG)
+
+    assume(during_song == 1)
+    assume(spotify.history[-2:] == [DEFAULT_SONG] * 2)
+
+
+def test_playlist_takes_over_from_the_default_song(spotify: FakeSpotify, on_default_song: Conductor):
+    let_time_pass(spotify, on_default_song, 10)
+    on_default_song.set_playlist(PLAYLIST)
+
+    let_time_pass(spotify, on_default_song, 2 * SONG)
+
+    assume(spotify.history[0] == DEFAULT_SONG)
+    assume(min(spotify.history[1:]) >= 1000)
+
+
+def test_restart_keeps_the_default_song(spotify: FakeSpotify, party: Party, on_default_song: Conductor):
+    let_time_pass(spotify, on_default_song, 10)
+
+    restarted = make_conductor(spotify, party)
+    add_songs(party, 1)
+    let_time_pass(spotify, restarted, 2 * SONG)
+
+    assert spotify.history == [DEFAULT_SONG, 1, DEFAULT_SONG]
+
+
+def test_there_is_always_something_left_to_play(conductor: Conductor):
+    conductor.set_playlist(PLAYLIST)
+    with pytest.raises(NoPlaylistError):
+        conductor.clear_playlist()
+    conductor.set_default_song(make_song(DEFAULT_SONG))
+    conductor.clear_playlist()
+    with pytest.raises(NoPlaylistError):
+        conductor.set_default_song(None)

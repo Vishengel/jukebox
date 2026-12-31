@@ -1,8 +1,8 @@
 // The queue and the search, for the guests' page and the host's page
 
 const REFRESH_MS = 3000;
-const TYPING_PAUSE_MS = 450; // Every search costs Spotify requests, so only once the typing pauses
-const MIN_QUERY_LENGTH = 2;
+export const TYPING_PAUSE_MS = 450; // Every search costs Spotify requests, so only once the typing pauses
+export const MIN_QUERY_LENGTH = 2;
 const MESSAGE_MS = 4000;
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const OWN_ENTRIES_KEY = "jukebox-own-entries";
@@ -28,10 +28,10 @@ export function createPill(name) {
 }
 
 export function getPlaylistText(view) {
-  return view.playlist_name ? `playlist “${view.playlist_name}”` : "the playlist";
+  return `playlist “${view.playlist_name}”`;
 }
 
-function createSong(tag, song, extra) {
+export function createSong(tag, song, extra) {
   const row = create(tag, "song");
   const cover = create(song.image_url ? "img" : "div", "cover");
   if (song.image_url) {
@@ -261,7 +261,7 @@ export class PartyPage {
 
     if (now) {
       const row = createSong("div", now.song, now.guest && createPill(now.guest));
-      if (!now.guest) row.querySelector(".words").append(create("div", "artist", `From ${getPlaylistText(this.view)}`));
+      if (!now.guest && playlistName) row.querySelector(".words").append(create("div", "artist", `From ${getPlaylistText(this.view)}`));
       this.now.replaceChildren(row);
     } else {
       this.now.replaceChildren(create("div", "title", "The music hasn't started yet"));

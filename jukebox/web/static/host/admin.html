@@ -22,7 +22,12 @@
   <p id="problem" class="problem" role="alert" hidden></p>
   <div class="field"><span id="playlist-label">Your playlist, for when nobody adds a song</span>
     <button id="playlist" class="choice" aria-labelledby="playlist-label playlist-name" aria-haspopup="dialog">
-      <span id="playlist-name">Pick a playlist</span>
+      <span id="playlist-name" class="choice-name">Pick a playlist</span>
+    </button>
+  </div>
+  <div class="field"><span id="default-song-label">Your default song, for when there is no playlist either</span>
+    <button id="default-song" class="choice" aria-labelledby="default-song-label default-song-name" aria-haspopup="dialog">
+      <span id="default-song-name" class="choice-name">Pick a song</span>
     </button>
   </div>
   <p id="switching" class="quiet" hidden>Starts after the guests' songs.</p>
@@ -43,7 +48,7 @@
     <img class="qr" src="/api/admin/qr.svg" alt="QR code of the guests' page">
   </details>
 </main>
-<dialog id="picker" aria-label="Pick a playlist">
+<dialog id="picker" class="picker" aria-label="Pick a playlist">
   <div class="picker-top">
     <div class="picker-search">
       <input id="picker-search" type="search" placeholder="Search your playlists" aria-label="Search your playlists"
@@ -57,6 +62,16 @@
     </div>
   </div>
   <div id="picker-list"></div>
+</dialog>
+<dialog id="song-picker" class="picker" aria-label="Pick a default song">
+  <div class="picker-top">
+    <div class="picker-search">
+      <input id="song-picker-search" type="search" placeholder="Search a song or artist" aria-label="Search a song or artist"
+        autocomplete="off" enterkeyhint="search">
+      <button id="song-picker-close" class="secondary">Close</button>
+    </div>
+  </div>
+  <div id="song-picker-list"></div>
 </dialog>
 <div id="message" class="message" role="status" hidden></div>
 </body>

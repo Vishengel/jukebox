@@ -77,6 +77,7 @@ class PartyState(BaseModel):
     current: QueueEntry | None = None  # None while a song of the host's playlist plays
     played: list[PlayedSong] = []
     playlist: BasePlaylist | None = None
+    default_song: Song | None = None  # Plays over and over when there is no playlist either
     is_playlist_switch_pending: bool = False
     is_on: bool = False
     is_paused: bool = False

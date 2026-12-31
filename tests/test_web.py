@@ -23,7 +23,7 @@ from jukebox.party import Party
 from jukebox.song_search import SongSearch
 from jukebox.web.app import Services, create_app
 from jukebox.web.guest_app import GuestConfig, create_guest_app
-from tests.conftest import let_time_pass, make_song
+from tests.conftest import PLAYLIST, let_time_pass, make_song
 from tests.fake_spotify import FakeSpotify, make_track
 
 TAILSCALE_ADDRESS: str = "100.101.102.103"
@@ -321,6 +321,13 @@ def test_songs_of_the_previous_playlist_are_gone_after_a_switch(
     assume(len(before["upcoming_songs"]) == 12)
     assume((after["upcoming_songs"], after["is_playlist_switch_pending"]) == ([], True))
     assume(after["now_playing"]["guest"] == "Noor")
+
+
+def test_guests_see_the_playlist_but_not_who_picked_it(guest_app: FastAPI, conductor: Conductor):
+    conductor.set_playlist(PLAYLIST)
+    view = make_client(guest_app, LAN_ADDRESS).get(f"{PARTY_PATH}/api/party/state", headers=PARTY_HEADERS).json()
+    assume(view["playlist_name"] == "NYE")
+    assume("host_name" not in view)
 
 
 def test_skip_goes_straight_to_the_new_playlist(spotify: FakeSpotify, party: Party, started: Conductor):

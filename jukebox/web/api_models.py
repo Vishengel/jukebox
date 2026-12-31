@@ -20,10 +20,11 @@ class PartyView(BaseModel):
     next_up: QueueEntry | None  # Can't be moved or removed any more
     queue: list[QueueEntry]
     upcoming_songs: list[Song]  # Of the host's playlist
-    host_name: str
+    playlist_name: str | None
 
 
 class AdminView(PartyView):
+    host_name: str
     started_at: datetime  # Of the app, so the TV page knows when it was updated
     is_on: bool
     is_paused: bool

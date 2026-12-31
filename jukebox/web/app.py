@@ -102,7 +102,7 @@ def create_app(config: Config, services: Services) -> FastAPI:
             queue=state.queue,
             # Those are still of the previous playlist while a switch waits for the guests' songs
             upcoming_songs=[] if state.is_playlist_switch_pending else conductor.upcoming_songs[:MAX_UPCOMING_SONGS],
-            host_name=config.host_name,
+            playlist_name=state.playlist.name if state.playlist else None,
         )
 
     # For guests
@@ -134,6 +134,7 @@ def create_app(config: Config, services: Services) -> FastAPI:
         state = party.get_state()
         return AdminView(
             **get_party_view().model_dump(),
+            host_name=config.host_name,
             started_at=STARTED_AT,
             is_on=state.is_on,
             is_paused=state.is_paused,

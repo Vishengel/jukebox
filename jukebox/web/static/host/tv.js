@@ -1,4 +1,4 @@
-import { callApi, create, createPill } from "/assets/guest/party.js";
+import { callApi, create, createPill, getPlaylistText } from "/assets/guest/party.js";
 
 const REFRESH_MS = 1000;
 const ADDED_MS = 6000;
@@ -88,9 +88,6 @@ function fitTitle() {
   } while (title.offsetHeight > MAX_TITLE_HEIGHT && size >= MIN_TITLE_SIZE);
 }
 
-function getPlaylistText(view) {
-  return view.playlist ? `playlist “${view.playlist.name}”` : `${view.host_name}'s playlist`;
-}
 
 function fitWho(who) {
   const text = who.querySelector(".playlist");
@@ -159,11 +156,16 @@ function renderList(view) {
 
   document.querySelector("#list-title").textContent = isGuestList
     ? "Up next"
-    : shown.length || view.is_playlist_switch_pending ? `Up next from ${getPlaylistText(view)}` : "Nothing up next yet";
+    : view.playlist_name ? `Queue is empty. Next up: ${getPlaylistText(view)}` : "Nothing up next yet";
   const switching = document.querySelector("#switching");
-  switching.textContent = `${view.host_name} just picked this playlist. It starts after this song.`;
+  switching.textContent = "Starts after this song";
   switching.hidden = isGuestList || !view.is_playlist_switch_pending;
   document.querySelector("#invite-title").textContent = isGuestList ? "Add your song" : "Join the jukebox";
+  document.querySelector("#invite-how").textContent = isGuestList ? "Scan with your phone" : "Scan, and your song plays next";
+  const afterList = document.querySelector("#after-list");
+  afterList.textContent = `After ${lines.length === 1 ? "this" : "these"}: ${getPlaylistText(view)}`;
+  afterList.style.transform = `translateY(${lines.length * ROW_HEIGHT}px)`;
+  afterList.hidden = !isGuestList || !view.playlist_name || lines.length >= MAX_ROWS;
   const nMore = isGuestList ? lines.length - shown.length : 0;
   more.textContent = nMore ? `${nMore} more after these` : "";
 

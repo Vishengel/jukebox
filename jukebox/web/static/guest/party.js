@@ -27,6 +27,10 @@ export function createPill(name) {
   return pill;
 }
 
+export function getPlaylistText(view) {
+  return view.playlist_name ? `playlist “${view.playlist_name}”` : "the playlist";
+}
+
 function createSong(tag, song, extra) {
   const row = create(tag, "song");
   const cover = create(song.image_url ? "img" : "div", "cover");
@@ -248,15 +252,17 @@ export class PartyPage {
   }
 
   render() {
-    const { now_playing: now, next_up: nextUp, queue, host_name: hostName } = this.view;
+    const { now_playing: now, next_up: nextUp, queue, playlist_name: playlistName } = this.view;
     // Only when something changed, so nothing moves under a finger
-    const key = JSON.stringify([now?.song.uri, now?.guest, nextUp?.id, queue.map((entry) => entry.id), this.openEntryId]);
+    const entryIds = queue.map((entry) => entry.id);
+    const key = JSON.stringify([now?.song.uri, now?.guest, nextUp?.id, entryIds, this.openEntryId, playlistName]);
     if (key === this.viewKey) return;
     this.viewKey = key;
 
     if (now) {
-      const who = now.guest ? createPill(now.guest) : create("span", "", `${hostName}'s playlist`);
-      this.now.replaceChildren(createSong("div", now.song, who));
+      const row = createSong("div", now.song, now.guest && createPill(now.guest));
+      if (!now.guest) row.querySelector(".words").append(create("div", "artist", `From ${getPlaylistText(this.view)}`));
+      this.now.replaceChildren(row);
     } else {
       this.now.replaceChildren(create("div", "title", "The music hasn't started yet"));
     }
@@ -269,7 +275,12 @@ export class PartyPage {
     }
     if (queue.length) rows.push(create("p", "hint", "Tap a song to move or remove it"));
     queue.forEach((entry, position) => rows.push(...this.createEntry(entry, position, queue.length)));
-    if (!rows.length) rows.push(create("p", "empty", "Nothing here yet. Your song plays next!"));
+    const nSongs = queue.length + (nextUp ? 1 : 0);
+    if (!nSongs) rows.push(create("p", "empty", "The queue is empty, so your song plays next!"));
+    if (playlistName) {
+      const when = !nSongs ? "Until then" : nSongs === 1 ? "After this" : "After these";
+      rows.push(create("p", "quiet", `${when}: ${getPlaylistText(this.view)}`));
+    }
     this.queue.replaceChildren(...rows);
     if (this.removeOwnButton) this.removeOwnButton.hidden = !this.getOwnEntries().length;
   }

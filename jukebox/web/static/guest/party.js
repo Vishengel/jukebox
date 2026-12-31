@@ -4,6 +4,7 @@ const REFRESH_MS = 3000;
 const TYPING_PAUSE_MS = 450; // Every search costs Spotify requests, so only once the typing pauses
 const MIN_QUERY_LENGTH = 2;
 const MESSAGE_MS = 4000;
+const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const OWN_ENTRIES_KEY = "jukebox-own-entries";
 const NAME_COLORS = ["#8FC9AE", "#F5C3A0", "#B9CBEF", "#F2D27A", "#D6BCE8", "#F5A3B5"];
 
@@ -39,6 +40,18 @@ function createSong(tag, song, extra) {
   row.append(cover, words);
   if (extra) row.append(extra);
   return row;
+}
+
+// Two arrows, up and down: tells that a song in the queue can move
+function createMoveIcon() {
+  const icon = document.createElementNS(SVG_NAMESPACE, "svg");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("class", "move-icon");
+  icon.setAttribute("aria-hidden", "true");
+  const arrows = document.createElementNS(SVG_NAMESPACE, "path");
+  arrows.setAttribute("d", "M8 20V4M3.5 8.5 8 4l4.5 4.5M16 4v16M11.5 15.5 16 20l4.5-4.5");
+  icon.append(arrows);
+  return icon;
 }
 
 export class ApiError extends Error {
@@ -254,6 +267,7 @@ export class PartyPage {
       row.querySelector(".artist").textContent = "Plays right after this one";
       rows.push(row);
     }
+    if (queue.length) rows.push(create("p", "hint", "Tap a song to move or remove it"));
     queue.forEach((entry, position) => rows.push(...this.createEntry(entry, position, queue.length)));
     if (!rows.length) rows.push(create("p", "empty", "Nothing here yet. Your song plays next!"));
     this.queue.replaceChildren(...rows);
@@ -262,6 +276,7 @@ export class PartyPage {
 
   createEntry(entry, position, length) {
     const row = createSong("button", entry.song, createPill(entry.guest));
+    row.append(createMoveIcon());
     const isOpen = entry.id === this.openEntryId;
     row.setAttribute("aria-expanded", String(isOpen));
     row.addEventListener("click", () => {

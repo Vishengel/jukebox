@@ -96,6 +96,9 @@ input::placeholder { color: var(--quiet); opacity: 1; }
 .title { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .artist { color: var(--quiet); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .now .artist { color: var(--text); }
+.move-icon { flex: none; width: 24px; height: 24px; fill: none; stroke: var(--accent); stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
+#queue .pill { max-width: 100px; }
+.hint { margin: 0; padding: 10px 0 6px; color: var(--quiet); font-size: 15px; }
 .plus { flex: none; width: 44px; font-size: 30px; font-weight: 500; line-height: 1; text-align: center; color: var(--accent); }
 
 .queue-header { display: flex; justify-content: space-between; align-items: end; margin: 20px 0 4px; }

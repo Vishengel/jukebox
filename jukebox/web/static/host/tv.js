@@ -9,10 +9,7 @@ const MIN_TITLE_SIZE = 40;
 const MAX_TITLE_HEIGHT = 172;
 const MAX_WHO_SIZE = 36;
 const MIN_WHO_SIZE = 28;
-const FALLBACK_COLOR = { color: "#17474c", hue: 185 };
-// On a purple, pink or red panel the pink card of the QR code clashes
-const PINKISH_FROM_HUE = 280;
-const PINKISH_TO_HUE = 25;
+const FALLBACK_COLOR = "#17474c";
 
 const stage = document.querySelector("#stage");
 const cover = document.querySelector("#cover");
@@ -62,16 +59,14 @@ function pickPanelColor(image) {
     bucket.y += range * Math.sin((hue * Math.PI) / 180);
   }
   const best = hues.reduce((a, b) => (b.weight > a.weight ? b : a));
-  if (best.weight < 8) return { color: "hsl(165 12% 20%)", hue: null }; // A black and white cover
+  if (best.weight < 8) return "hsl(165 12% 20%)"; // A black and white cover
   const hue = ((Math.atan2(best.y, best.x) * 180) / Math.PI + 360) % 360;
   const saturation = Math.min(55, Math.max(30, (best.saturation / best.weight) * 60));
-  return { color: `hsl(${Math.round(hue)} ${Math.round(saturation)}% 21%)`, hue };
+  return `hsl(${Math.round(hue)} ${Math.round(saturation)}% 21%)`;
 }
 
-function setPanelColor({ color, hue }) {
+function setPanelColor(color) {
   document.querySelector("#panel").style.backgroundColor = color;
-  const isPinkish = hue !== null && (hue > PINKISH_FROM_HUE || hue < PINKISH_TO_HUE);
-  document.querySelector("#qr").classList.toggle("light", isPinkish);
 }
 cover.addEventListener("load", () => {
   try {

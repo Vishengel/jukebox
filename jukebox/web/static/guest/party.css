@@ -98,6 +98,10 @@ input::placeholder { color: var(--quiet); opacity: 1; }
 .now .artist { color: var(--text); }
 .plus { flex: none; width: 44px; font-size: 30px; font-weight: 500; line-height: 1; text-align: center; color: var(--accent); }
 
+.queue-header { display: flex; justify-content: space-between; align-items: end; margin: 20px 0 4px; }
+.queue-header h2 { margin: 0 0 12px; }
+.queue-header button { min-height: 44px; padding: 8px 0 8px 16px; background: none; color: var(--accent); font-size: 16px; }
+
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px 0 16px; border-bottom: 1px solid var(--line); }
 .quiet { color: var(--quiet); }
 .empty { padding: 20px 0; color: var(--quiet); }

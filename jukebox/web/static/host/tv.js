@@ -7,6 +7,8 @@ const ROW_HEIGHT = 76;
 const MAX_TITLE_SIZE = 88;
 const MIN_TITLE_SIZE = 40;
 const MAX_TITLE_HEIGHT = 172;
+const MAX_WHO_SIZE = 36;
+const MIN_WHO_SIZE = 28;
 const FALLBACK_COLOR = { color: "#17474c", hue: 185 };
 // On a purple, pink or red panel the pink card of the QR code clashes
 const PINKISH_FROM_HUE = 280;
@@ -91,6 +93,18 @@ function fitTitle() {
   } while (title.offsetHeight > MAX_TITLE_HEIGHT && size >= MIN_TITLE_SIZE);
 }
 
+function getPlaylistText(view) {
+  return view.playlist ? `playlist “${view.playlist.name}”` : `${view.host_name}'s playlist`;
+}
+
+function fitWho(who) {
+  const text = who.querySelector(".playlist");
+  who.style.fontSize = "";
+  for (let size = MAX_WHO_SIZE; text && text.scrollWidth > text.clientWidth && size >= MIN_WHO_SIZE; size -= 2) {
+    who.style.fontSize = `${size}px`;
+  }
+}
+
 function renderNowPlaying(view) {
   nowPlaying = view.now_playing;
   receivedAt = performance.now();
@@ -106,8 +120,9 @@ function renderNowPlaying(view) {
   }
   const { song, guest } = nowPlaying;
   who.replaceChildren(
-    ...(guest ? [createPill(guest), create("span", "", "picked this")] : [create("span", "", `From ${view.host_name}'s playlist`)]),
+    ...(guest ? [createPill(guest), create("span", "", "picked this")] : [create("span", "playlist", `From ${getPlaylistText(view)}`)]),
   );
+  fitWho(who);
   if (song.uri === songUri) return;
   songUri = song.uri;
   title.textContent = song.name;
@@ -149,9 +164,9 @@ function renderList(view) {
 
   document.querySelector("#list-title").textContent = isGuestList
     ? "Up next"
-    : shown.length || view.is_playlist_switch_pending ? `Up next from ${view.host_name}'s playlist` : "Nothing up next yet";
+    : shown.length || view.is_playlist_switch_pending ? `Up next from ${getPlaylistText(view)}` : "Nothing up next yet";
   const switching = document.querySelector("#switching");
-  switching.textContent = `${view.host_name} picked another playlist. It starts after this song.`;
+  switching.textContent = `${view.host_name} just picked this playlist. It starts after this song.`;
   switching.hidden = isGuestList || !view.is_playlist_switch_pending;
   document.querySelector("#invite-title").textContent = isGuestList ? "Add your song" : "Join the jukebox";
   const nMore = isGuestList ? lines.length - shown.length : 0;

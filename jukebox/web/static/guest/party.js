@@ -4,6 +4,7 @@ const REFRESH_MS = 3000;
 const TYPING_PAUSE_MS = 450; // Every search costs Spotify requests, so only once the typing pauses
 const MIN_QUERY_LENGTH = 2;
 const MESSAGE_MS = 4000;
+const OWN_ENTRIES_KEY = "jukebox-own-entries";
 const NAME_COLORS = ["#8FC9AE", "#F5C3A0", "#B9CBEF", "#F2D27A", "#D6BCE8", "#F5A3B5"];
 
 export function pickNameColor(name) {
@@ -88,6 +89,10 @@ export class PartyPage {
     this.results = document.querySelector("#results");
     this.search = document.querySelector("#search");
     this.message = document.querySelector("#message");
+    // Only this phone knows which songs it added: two guests may have the same name
+    this.ownEntryIds = new Set(JSON.parse(localStorage.getItem(OWN_ENTRIES_KEY) ?? "[]"));
+    this.removeOwnButton = document.querySelector("#remove-own"); // Not on the host's page
+    this.removeOwnButton?.addEventListener("click", () => this.confirmRemoveOwn());
 
     this.search.addEventListener("input", () => {
       clearTimeout(this.typingTimer);
@@ -160,7 +165,9 @@ export class PartyPage {
   async add(song, row, isConfirmed = false) {
     row.disabled = true;
     try {
-      await this.call("POST", "queue", { song, guest: this.getGuest(), is_confirmed: isConfirmed });
+      const entry = await this.call("POST", "queue", { song, guest: this.getGuest(), is_confirmed: isConfirmed });
+      this.ownEntryIds.add(entry.id);
+      localStorage.setItem(OWN_ENTRIES_KEY, JSON.stringify([...this.ownEntryIds]));
       this.search.value = "";
       this.find();
       this.show(`Added ${song.name}`);
@@ -178,6 +185,33 @@ export class PartyPage {
     } finally {
       row.disabled = false;
     }
+  }
+
+  getOwnEntries() {
+    return this.view.queue.filter((entry) => this.ownEntryIds.has(entry.id));
+  }
+
+  confirmRemoveOwn() {
+    const nSongs = this.getOwnEntries().length;
+    this.show(nSongs === 1 ? "Remove your song from the queue?" : `Remove your ${nSongs} songs from the queue?`, {
+      stays: true,
+      buttons: [
+        ["Remove", "primary", () => this.removeOwn()],
+        ["Keep", "secondary", () => this.hideMessage()],
+      ],
+    });
+  }
+
+  async removeOwn() {
+    this.hideMessage();
+    await this.run(async () => {
+      for (const entry of this.getOwnEntries()) {
+        await this.call("DELETE", `queue/${entry.id}`).catch((error) => {
+          if (error.status !== 404) throw error; // Someone else was first, or it just started
+        });
+      }
+      this.show("Your songs are out of the queue");
+    });
   }
 
   show(text, { stays = false, buttons = [] } = {}) {
@@ -223,6 +257,7 @@ export class PartyPage {
     queue.forEach((entry, position) => rows.push(...this.createEntry(entry, position, queue.length)));
     if (!rows.length) rows.push(create("p", "empty", "Nothing here yet. Your song plays next!"));
     this.queue.replaceChildren(...rows);
+    if (this.removeOwnButton) this.removeOwnButton.hidden = !this.getOwnEntries().length;
   }
 
   createEntry(entry, position, length) {

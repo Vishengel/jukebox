@@ -8,6 +8,8 @@ Needs Docker, Tailscale, a Spotify Premium account, and Chromium with Widevine f
 3. Show the TV page: `sh jukebox-tv.sh on`. It is the Spotify speaker too. Without Gloomraven's kiosk: open
    `http://localhost:4570/tv` in Chromium on the Pi, with `--kiosk --autoplay-policy=no-user-gesture-required`.
 4. Open `http://<pi>.<tailnet>.ts.net:4570` on a device in your tailnet, pick a playlist and start the music.
+   To open it without Tailscale at home, on `http://<address of the pi>:4570`, put your network in `HOME_NETWORK`.
+   Anybody on that network can then skip and pause, so let guests use a separate guest wifi.
 
 ## Guests, only during the party
 

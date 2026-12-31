@@ -3,6 +3,7 @@ import random
 import re
 from collections import Counter
 from collections.abc import Callable
+from ipaddress import IPv4Network
 from pathlib import Path
 from typing import cast
 
@@ -26,7 +27,8 @@ from tests.conftest import let_time_pass, make_song
 from tests.fake_spotify import FakeSpotify, make_track
 
 TAILSCALE_ADDRESS: str = "100.101.102.103"
-LAN_ADDRESS: str = "192.168.178.20"
+HOME_ADDRESS: str = "192.168.178.20"
+LAN_ADDRESS: str = "192.168.179.20"  # Such as on the guest wifi
 DOCKER_ADDRESS: str = "172.20.0.2"
 GUEST_KEY: str = "guest-key"
 PARTY_HEADERS: dict[str, str] = {"X-Guest-Id": "phone-1"}
@@ -75,6 +77,7 @@ def app(tmp_path: Path, spotify: FakeSpotify, party: Party, conductor: Conductor
         guest_key=SecretStr(GUEST_KEY),
         party_code=SecretStr("party-code"),
         guest_url="https://party.example",
+        home_network=IPv4Network("192.168.178.0/24"),
         data_path=tmp_path,
     )
     provider = cast(MusicProvider, catalog)
@@ -107,6 +110,15 @@ def make_add_request(number: int, is_confirmed: bool = False) -> dict[str, objec
         ("127.0.0.1", "/api/admin/state", {"X-Forwarded-For": "203.0.113.5"}, 403),
         (TAILSCALE_ADDRESS, "/api/admin/state", {}, 200),
         (TAILSCALE_ADDRESS, "/api/speaker/token", {}, 403),
+        (TAILSCALE_ADDRESS, "/api/admin/state", {"Origin": "https://evil.example"}, 403),
+        (HOME_ADDRESS, "/", {"Host": "raspberrypi:4570"}, 200),
+        (HOME_ADDRESS, "/api/admin/state", {"Host": "raspberrypi:4570", "Origin": "http://raspberrypi:4570"}, 200),
+        (HOME_ADDRESS, "/api/admin/state", {"Host": "192.168.178.2:4570"}, 200),
+        (HOME_ADDRESS, "/api/admin/state", {"Host": "raspberrypi:4570", "Origin": "https://evil.example"}, 403),
+        (HOME_ADDRESS, "/api/admin/state", {"Host": "raspberrypi:4570", "Origin": "null"}, 403),
+        (HOME_ADDRESS, "/api/admin/state", {"Host": "evil.example:4570", "Origin": "http://evil.example:4570"}, 403),
+        (HOME_ADDRESS, "/api/admin/state", {"Host": "raspberrypi:4570", "X-Forwarded-For": "203.0.113.5"}, 403),
+        (HOME_ADDRESS, "/api/speaker/token", {"Host": "raspberrypi:4570"}, 403),
         (LAN_ADDRESS, "/health", {}, 200),
         (LAN_ADDRESS, "/", {}, 403),
         (LAN_ADDRESS, "/api/admin/state", {}, 403),

@@ -18,7 +18,7 @@ There are two containers from one image:
 
 | | Port | For | Knows the Spotify login |
 |---|---|---|---|
-| `jukebox` | 4570 | the TV page on the machine itself, and the host's devices over Tailscale | yes |
+| `jukebox` | 4570 | the TV page on the machine itself, and the host's devices, over Tailscale or in `HOME_NETWORK` | yes |
 | `jukebox-guests` | 4571 | guests, over Tailscale Funnel, only at the address in the QR | no |
 
 Spotify's rate limit covers all requests of the app, so playing goes first: searches wait until the typing pauses, are

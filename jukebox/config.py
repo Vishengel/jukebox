@@ -1,3 +1,4 @@
+from ipaddress import IPv4Network
 from pathlib import Path
 
 from pydantic import SecretStr
@@ -14,6 +15,8 @@ class Config(BaseSettings):
     guest_key: SecretStr
     party_code: SecretStr  # In the address of the QR code: without it there is only a 404
     guest_url: str  # Where guests open the page, e.g. https://raspberrypi.example.ts.net:8443
+    # Devices here may use the admin page without Tailscale, e.g. 192.168.1.0/24. Without it only over Tailscale
+    home_network: IPv4Network | None = None
     host_name: str = "Jelle"  # Shown as the owner of the playlist
     speaker_name: str = "Woonkamer"
     port: int = 4570

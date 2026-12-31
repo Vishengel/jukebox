@@ -76,8 +76,8 @@ def create_app(config: Config, services: Services) -> FastAPI:
 
     @app.middleware("http")
     async def check_access(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
-        if not is_allowed(request, config.guest_key.get_secret_value()):
-            return JSONResponse({"detail": "Open this page through Tailscale"}, status_code=403)
+        if not is_allowed(request, config.guest_key.get_secret_value(), config.home_network):
+            return JSONResponse({"detail": "Open this page on the home network or through Tailscale"}, status_code=403)
         return await call_next(request)
 
     _add_exception_handlers(app)

@@ -1,6 +1,7 @@
-import { createPill, PartyPage } from "/assets/guest/party.js";
+import { createPill, PartyPage } from "./party.js";
 
-const CODE_KEY = "jukebox-code";
+// The page is at /<party code>/, and so is the rest
+const BASE_PATH = `/${location.pathname.split("/")[1]}`;
 const NAME_KEY = "jukebox-name";
 const ID_KEY = "jukebox-guest-id";
 
@@ -17,12 +18,6 @@ function getGuestId() {
   return guestId;
 }
 
-if (location.hash.length > 1) {
-  localStorage.setItem(CODE_KEY, location.hash.slice(1));
-  // So the code isn't in a screenshot or a shared link by accident
-  history.replaceState(null, "", location.pathname);
-}
-const code = localStorage.getItem(CODE_KEY);
 let page = null;
 
 function openParty() {
@@ -30,9 +25,10 @@ function openParty() {
   showPage("party");
   if (page) return;
   page = new PartyPage({
-    headers: { "X-Party-Code": code, "X-Guest-Id": getGuestId() },
+    basePath: BASE_PATH,
+    headers: { "X-Guest-Id": getGuestId() },
     getGuest: () => localStorage.getItem(NAME_KEY),
-    onUnauthorized: () => showPage("scan"),
+    onGone: () => showPage("scan"),
   });
   page.start();
 }
@@ -53,6 +49,5 @@ document.querySelector("#join form").addEventListener("submit", (event) => {
 });
 document.querySelector("#change-name").addEventListener("click", askName);
 
-if (!code) showPage("scan");
-else if (localStorage.getItem(NAME_KEY)) openParty();
+if (localStorage.getItem(NAME_KEY)) openParty();
 else askName();

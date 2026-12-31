@@ -283,7 +283,7 @@ class Conductor:
             if not self._has_spotify_queued(entry.song):
                 self._party.give_back_next()
                 raise
-        logger.info("Gave %s of %s to Spotify", entry.song.name, entry.guest)
+        logger.info("Gave %s to Spotify", entry.song.name)
         return entry
 
     def _has_spotify_queued(self, song: Song) -> bool:

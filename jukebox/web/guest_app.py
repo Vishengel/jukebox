@@ -5,7 +5,6 @@ It doesn't know the Spotify login and only passes on what guests may do.
 """
 
 import logging.config
-import secrets
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
@@ -32,6 +31,7 @@ from jukebox.log_config import LOG_CONFIG
 from jukebox.web.access import GUEST_KEY_HEADER
 from jukebox.web.api_models import AddSongRequest, MoveSongRequest
 from jukebox.web.assets import Assets
+from jukebox.web.party_code_gate import PartyCodeGate
 from jukebox.web.request_limiter import RequestLimiter
 
 STATIC_PATH = Path(__file__).parent / "static" / "guest"
@@ -80,17 +80,15 @@ def create_guest_app(
 
     async def check_guest(
         request: Request,
-        x_party_code: Annotated[str, Header(max_length=100)] = "",
         x_guest_id: Annotated[str, Header(max_length=40)] = "",
     ) -> None:
-        if not secrets.compare_digest(x_party_code.encode(), config.party_code.get_secret_value().encode()):
-            raise HTTPException(status_code=401, detail="Scan the QR code on the TV")
         # A body without a length could go on forever
         if request.headers.get("transfer-encoding") or int(request.headers.get("content-length", 0)) > MAX_BODY_BYTES:
             raise HTTPException(status_code=413, detail="Too much data")
         if not limiter.is_allowed(x_guest_id, is_state=request.url.path.endswith("/state")):
             raise HTTPException(status_code=429, detail="Easy there, try again in a moment")
 
+    app.add_middleware(PartyCodeGate, party_code=config.party_code.get_secret_value())
     guests_only = [Depends(check_guest)]
 
     async def forward(
@@ -140,4 +138,11 @@ def create_guest_app(
 
 if __name__ == "__main__":
     logging.config.dictConfig(LOG_CONFIG)
-    uvicorn.run(create_guest_app(GuestConfig()), host="0.0.0.0", port=PORT, log_config=None, access_log=False)
+    uvicorn.run(
+        create_guest_app(GuestConfig()),
+        host="0.0.0.0",
+        port=PORT,
+        log_config=None,
+        access_log=False,
+        server_header=False,
+    )

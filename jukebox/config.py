@@ -12,7 +12,7 @@ class Config(BaseSettings):
     spotipy_redirect_uri: str
     # Shared with the guest container only: it opens nothing but the guests' part of the API
     guest_key: SecretStr
-    party_code: SecretStr  # In the QR code: without it the guest page does nothing
+    party_code: SecretStr  # In the address of the QR code: without it there is only a 404
     guest_url: str  # Where guests open the page, e.g. https://raspberrypi.example.ts.net:8443
     host_name: str = "Jelle"  # Shown as the owner of the playlist
     speaker_name: str = "Woonkamer"
@@ -31,5 +31,4 @@ class Config(BaseSettings):
 
     @property
     def guest_link(self) -> str:
-        # Behind a #, so the code doesn't end up in the logs of the servers in between
-        return f"{self.guest_url.rstrip('/')}/#{self.party_code.get_secret_value()}"
+        return f"{self.guest_url.rstrip('/')}/{self.party_code.get_secret_value()}/"

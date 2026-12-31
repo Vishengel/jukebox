@@ -43,7 +43,7 @@ class Party:
                 raise DuplicateSongError(song.name, reason)
             entry = QueueEntry(song=song, guest=guest)
             state.queue.append(entry)
-        logger.info("%s added %s", guest, song.name)
+        logger.info("A guest added %s", song.name)  # Without the name: guests read that it isn't kept
         return entry
 
     def remove(self, entry_id: str) -> None:

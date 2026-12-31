@@ -29,7 +29,8 @@ TAILSCALE_ADDRESS: str = "100.101.102.103"
 LAN_ADDRESS: str = "192.168.178.20"
 DOCKER_ADDRESS: str = "172.20.0.2"
 GUEST_KEY: str = "guest-key"
-PARTY_HEADERS: dict[str, str] = {"X-Party-Code": "party-code", "X-Guest-Id": "phone-1"}
+PARTY_HEADERS: dict[str, str] = {"X-Guest-Id": "phone-1"}
+PARTY_PATH: str = "/party-code"
 
 
 class FakeLogin:
@@ -126,23 +127,23 @@ def test_guest_adds_moves_and_removes_songs(guest_app: FastAPI):
     guest = make_client(guest_app, LAN_ADDRESS)
     guest.headers.update(PARTY_HEADERS)
 
-    added = [guest.post("/api/party/queue", json=make_add_request(number)) for number in (1, 2, 3)]
-    moved = guest.post(f"/api/party/queue/{added[2].json()['id']}/move", json={"position": 0})
-    removed = guest.delete(f"/api/party/queue/{added[0].json()['id']}")
-    state = guest.get("/api/party/state").json()
+    added = [guest.post("/party-code/api/party/queue", json=make_add_request(number)) for number in (1, 2, 3)]
+    moved = guest.post(f"/party-code/api/party/queue/{added[2].json()['id']}/move", json={"position": 0})
+    removed = guest.delete(f"/party-code/api/party/queue/{added[0].json()['id']}")
+    state = guest.get("/party-code/api/party/state").json()
 
     assume([answer.status_code for answer in (*added, moved, removed)] == [201, 201, 201, 204, 204])
     assume([entry["song"]["name"] for entry in state["queue"]] == ["Song 3", "Song 2"])
-    assume(guest.delete(f"/api/party/queue/{added[0].json()['id']}").status_code == 404)
+    assume(guest.delete(f"/party-code/api/party/queue/{added[0].json()['id']}").status_code == 404)
 
 
 def test_duplicate_is_only_added_after_a_warning(guest_app: FastAPI):
     guest = make_client(guest_app, LAN_ADDRESS)
     guest.headers.update(PARTY_HEADERS)
-    guest.post("/api/party/queue", json=make_add_request(1))
+    guest.post("/party-code/api/party/queue", json=make_add_request(1))
 
-    warning = guest.post("/api/party/queue", json=make_add_request(1))
-    confirmed = guest.post("/api/party/queue", json=make_add_request(1, is_confirmed=True))
+    warning = guest.post("/party-code/api/party/queue", json=make_add_request(1))
+    confirmed = guest.post("/party-code/api/party/queue", json=make_add_request(1, is_confirmed=True))
 
     assume((warning.status_code, warning.json()["reason"]) == (409, "in_queue"))
     assume(confirmed.status_code == 201)
@@ -150,15 +151,36 @@ def test_duplicate_is_only_added_after_a_warning(guest_app: FastAPI):
 
 @pytest.mark.parametrize("path", ["/api/admin/state", "/api/speaker/token", "/tv", "/assets/host/admin.html"])
 def test_guest_page_has_nothing_of_the_host(guest_app: FastAPI, path: str):
-    assert make_client(guest_app, LAN_ADDRESS).get(path, headers=PARTY_HEADERS).status_code == 404
+    assert make_client(guest_app, LAN_ADDRESS).get(PARTY_PATH + path, headers=PARTY_HEADERS).status_code == 404
 
 
-def test_guest_needs_the_code_of_the_qr(guest_app: FastAPI):
-    guest = make_client(guest_app, LAN_ADDRESS)
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("GET", "/"),
+        ("GET", "/party-code"),
+        ("GET", "/guess/"),
+        ("GET", "/api/party/state"),
+        ("GET", "/guess/api/party/state"),
+        ("POST", "/api/party/state"),
+        ("POST", "/guess/api/party/queue"),
+        ("GET", "/assets/guest/party.js"),
+    ],
+)
+def test_without_the_code_all_looks_the_same(guest_app: FastAPI, method: str, path: str):
+    answer = make_client(guest_app, LAN_ADDRESS).request(method, path)
 
-    assume(guest.get("/api/party/state").status_code == 401)
-    assume(guest.get("/api/party/state", headers={"X-Party-Code": "guess"}).status_code == 401)
-    assume(guest.get("/").status_code == 200)
+    assume((answer.status_code, answer.text) == (404, "Not Found"))
+    assume(set(answer.headers) == {"content-length", "content-type"})
+
+
+def test_guest_names_are_not_logged(party: Party, caplog: pytest.LogCaptureFixture):
+    caplog.set_level("INFO")
+
+    party.add(make_song(1), "Noor", is_confirmed=False)
+
+    assume("Song 1" in caplog.text)
+    assume("Noor" not in caplog.text)
 
 
 @pytest.mark.parametrize(
@@ -173,7 +195,7 @@ def test_made_up_song_is_refused(guest_app: FastAPI, party: Party, changes: dict
     song = make_song(1).model_dump() | changes
 
     answer = make_client(guest_app, LAN_ADDRESS).post(
-        "/api/party/queue", json={"song": song, "guest": "Noor"}, headers=PARTY_HEADERS
+        "/party-code/api/party/queue", json={"song": song, "guest": "Noor"}, headers=PARTY_HEADERS
     )
 
     assume(answer.status_code == 422)
@@ -184,10 +206,10 @@ def test_one_phone_cannot_flood_the_queue(guest_app: FastAPI, spotify: FakeSpoti
     guest = make_client(guest_app, LAN_ADDRESS)
     guest.headers.update(PARTY_HEADERS)
 
-    statuses = Counter(guest.get("/api/party/search?q=song 1").status_code for _ in range(60))
-    other = guest.get("/api/party/search?q=song 1", headers={"X-Guest-Id": "phone-2"})
+    statuses = Counter(guest.get("/party-code/api/party/search?q=song 1").status_code for _ in range(60))
+    other = guest.get("/party-code/api/party/search?q=song 1", headers={"X-Guest-Id": "phone-2"})
     spotify.sleep(61)
-    later = guest.get("/api/party/search?q=song 1")
+    later = guest.get("/party-code/api/party/search?q=song 1")
 
     assume(statuses == {200: 40, 429: 20})
     assume((other.status_code, later.status_code) == (200, 200))
@@ -203,15 +225,15 @@ def test_party_of_25_guests(guest_app: FastAPI, spotify: FakeSpotify, started: C
 
     async def act(phone: httpx.AsyncClient, second: int, guest: int) -> None:
         if (second + guest) % 3 == 0:
-            answer = await phone.get("/api/party/state")
+            answer = await phone.get("/party-code/api/party/state")
             statuses["state", answer.status_code] += 1
         seconds_into_song_choice = (second + guest * 12) % 300
         if seconds_into_song_choice in (0, 2, 4, 6):
-            answer = await phone.get(f"/api/party/search?q=song {randomness.randrange(1, 900)}")
+            answer = await phone.get(f"/party-code/api/party/search?q=song {randomness.randrange(1, 900)}")
             statuses["search", answer.status_code] += 1
         if seconds_into_song_choice == 10:
             number = len(added) + 1
-            answer = await phone.post("/api/party/queue", json=make_add_request(number))
+            answer = await phone.post("/party-code/api/party/queue", json=make_add_request(number))
             statuses["add", answer.status_code] += 1
             added.append(number)
 
@@ -306,10 +328,10 @@ def test_skip_goes_straight_to_the_new_playlist(spotify: FakeSpotify, party: Par
 
 def test_browser_asks_for_new_files_after_an_update(app: FastAPI, guest_app: FastAPI):
     host, guest = make_client(app, "127.0.0.1"), make_client(guest_app, LAN_ADDRESS)
-    pages = [host.get("/"), host.get("/tv"), guest.get("/")]
-    paths = {path for page in pages for path in re.findall(r'(?:href|src)="(/assets/[^"]+)"', page.text)}
+    pages = [host.get("/"), host.get("/tv"), guest.get("/party-code/")]
+    paths = {path for page in pages for path in re.findall(r'(?:href|src)="(/?assets/[^"]+)"', page.text)}
 
-    files = [(guest if path.startswith("/assets/guest/") else host).get(path) for path in paths]
+    files = [host.get(path) if path.startswith("/") else guest.get(f"{PARTY_PATH}/{path}") for path in paths]
 
     assume(len(files) >= 7)
     assume({(file.status_code, file.headers["cache-control"]) for file in files} == {(200, "no-cache")})

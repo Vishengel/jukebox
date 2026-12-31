@@ -71,11 +71,12 @@ export async function callApi(method, path, { body, headers = {} } = {}) {
 }
 
 export class PartyPage {
-  // getGuest gives the name that songs are added with, onUnauthorized is called when the code from the QR is wrong
-  constructor({ headers = {}, getGuest, onUnauthorized = () => {} }) {
+  // getGuest gives the name that songs are added with, onGone is called when the party's address changed
+  constructor({ basePath = "", headers = {}, getGuest, onGone = () => {} }) {
+    this.basePath = basePath;
     this.headers = headers;
     this.getGuest = getGuest;
-    this.onUnauthorized = onUnauthorized;
+    this.onGone = onGone;
     this.openEntryId = null;
     this.query = "";
     this.view = null;
@@ -101,7 +102,7 @@ export class PartyPage {
   }
 
   call(method, path, body) {
-    return callApi(method, `/api/party/${path}`, { body, headers: this.headers });
+    return callApi(method, `${this.basePath}/api/party/${path}`, { body, headers: this.headers });
   }
 
   async refresh() {
@@ -112,7 +113,7 @@ export class PartyPage {
       if (this.isOffline) this.hideMessage();
       this.isOffline = false;
     } catch (error) {
-      if (error.status === 401) return this.onUnauthorized();
+      if (error.status === 404) return this.onGone();
       if (error.status === 429) return;
       this.isOffline = true;
       this.show("Lost the jukebox for a moment, trying again", { stays: true });
@@ -124,7 +125,6 @@ export class PartyPage {
     try {
       await action();
     } catch (error) {
-      if (error.status === 401) return this.onUnauthorized();
       this.show(error.status === 404 ? "That song just left the queue" : error.message);
     }
     this.refresh();
@@ -151,7 +151,6 @@ export class PartyPage {
       if (!songs.length) this.results.append(create("p", "empty", `Nothing found for “${query}”`));
     } catch (error) {
       if (query !== this.query) return;
-      if (error.status === 401) return this.onUnauthorized();
       const text = error.status === 503 ? "Lots of people are searching. Trying again in a moment…" : error.message;
       this.results.replaceChildren(create("p", "empty", text));
       if (error.status === 503) this.typingTimer = setTimeout(() => this.find(), 5000);
@@ -167,7 +166,6 @@ export class PartyPage {
       this.show(`Added ${song.name}`);
       this.refresh();
     } catch (error) {
-      if (error.status === 401) return this.onUnauthorized();
       if (!error.reason) return this.show(error.message);
       const warning = error.reason === "in_queue" ? "is already in the queue" : "played less than two hours ago";
       this.show(`${song.name} ${warning}`, {

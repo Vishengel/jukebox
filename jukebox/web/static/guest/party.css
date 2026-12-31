@@ -67,6 +67,7 @@ input::placeholder { color: var(--quiet); opacity: 1; }
 
 .join { padding-top: 18vh; display: grid; gap: 20px; }
 .join p { margin: 0; color: var(--quiet); }
+.join .privacy { font-size: 15px; }
 
 .now { margin: 0 -16px; padding: 20px 16px; background: var(--panel); border-radius: 0 0 24px 24px; }
 .now .song { padding: 0; border: 0; }

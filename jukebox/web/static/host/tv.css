@@ -14,7 +14,8 @@ html, body { height: 100%; overflow: hidden; cursor: none; }
 #track { flex: 1; height: 12px; border-radius: 6px; background: rgb(241 245 239 / 0.28); overflow: hidden; }
 #bar { width: 100%; height: 100%; border-radius: 6px; background: var(--text); transform-origin: 0 0; transform: scaleX(0); }
 
-#qr { position: absolute; left: 96px; top: 762px; width: 264px; height: 264px; padding: 32px; border-radius: 20px; background: var(--accent); }
+#qr { position: absolute; left: 96px; top: 762px; width: 264px; height: 264px; padding: 32px; border-radius: 20px; background: var(--accent); transition: background-color 1.2s; }
+#qr.light { background: var(--text); }
 #qr img { display: block; width: 100%; height: 100%; }
 #invite { position: absolute; left: 392px; top: 762px; width: 312px; height: 264px; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
 #invite-title { font-size: 46px; line-height: 1.02; font-weight: 750; text-wrap: balance; }

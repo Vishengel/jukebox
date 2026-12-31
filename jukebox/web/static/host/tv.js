@@ -7,7 +7,10 @@ const ROW_HEIGHT = 76;
 const MAX_TITLE_SIZE = 88;
 const MIN_TITLE_SIZE = 40;
 const MAX_TITLE_HEIGHT = 172;
-const FALLBACK_COLOR = "#17474c";
+const FALLBACK_COLOR = { color: "#17474c", hue: 185 };
+// On a purple, pink or red panel the pink card of the QR code clashes
+const PINKISH_FROM_HUE = 280;
+const PINKISH_TO_HUE = 25;
 
 const stage = document.querySelector("#stage");
 const cover = document.querySelector("#cover");
@@ -57,14 +60,16 @@ function pickPanelColor(image) {
     bucket.y += range * Math.sin((hue * Math.PI) / 180);
   }
   const best = hues.reduce((a, b) => (b.weight > a.weight ? b : a));
-  if (best.weight < 8) return "hsl(165 12% 20%)"; // A black and white cover
+  if (best.weight < 8) return { color: "hsl(165 12% 20%)", hue: null }; // A black and white cover
   const hue = ((Math.atan2(best.y, best.x) * 180) / Math.PI + 360) % 360;
   const saturation = Math.min(55, Math.max(30, (best.saturation / best.weight) * 60));
-  return `hsl(${Math.round(hue)} ${Math.round(saturation)}% 21%)`;
+  return { color: `hsl(${Math.round(hue)} ${Math.round(saturation)}% 21%)`, hue };
 }
 
-function setPanelColor(color) {
+function setPanelColor({ color, hue }) {
   document.querySelector("#panel").style.backgroundColor = color;
+  const isPinkish = hue !== null && (hue > PINKISH_FROM_HUE || hue < PINKISH_TO_HUE);
+  document.querySelector("#qr").classList.toggle("light", isPinkish);
 }
 cover.addEventListener("load", () => {
   try {
@@ -193,7 +198,11 @@ async function refresh() {
     const view = await callApi("GET", "/api/admin/state");
     startedAt ??= view.started_at;
     // After an update of the app, but not during the party: this page is also the speaker
-    if (view.started_at !== startedAt && !view.is_on) return location.reload();
+    if (view.started_at !== startedAt) {
+      if (!view.is_on) return location.reload();
+      startedAt = view.started_at;
+      document.querySelector("#qr img").src = `/api/admin/qr.svg?${startedAt}`; // The guests' address may be new
+    }
     renderNowPlaying(view);
     renderList(view);
   } catch (error) {

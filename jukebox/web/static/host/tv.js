@@ -153,7 +153,7 @@ function renderList(view) {
   const switching = document.querySelector("#switching");
   switching.textContent = `${view.host_name} picked another playlist. It starts after this song.`;
   switching.hidden = isGuestList || !view.is_playlist_switch_pending;
-  document.querySelector("#invite-title").textContent = isGuestList ? "Add your song" : "Yours plays next";
+  document.querySelector("#invite-title").textContent = isGuestList ? "Add your song" : "Join the jukebox";
   const nMore = isGuestList ? lines.length - shown.length : 0;
   more.textContent = nMore ? `${nMore} more after these` : "";
 
